@@ -447,7 +447,8 @@ ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY", "")
 FACTORY_MAX_PRODUCTIONS = int(os.getenv("FACTORY_MAX_PRODUCTIONS", "2"))
 # the share of each plan's week left untouched for the owner's own work
 FACTORY_RESERVE_PERCENT = int(os.getenv("FACTORY_RESERVE_PERCENT", "15"))
-# the levels made of a book wanted in its own language
+# the levels made of a book wanted in its own language, and of a book a reader opened as it
+# arrived; empty makes none: such a want stops at the shelf, and opened books are left alone
 FACTORY_LEVELS = [
     level.strip().upper()
     for level in os.getenv("FACTORY_LEVELS", "B2,B1").split(",")

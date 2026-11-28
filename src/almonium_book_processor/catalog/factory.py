@@ -81,8 +81,10 @@ def _tick() -> dict[str, Any]:
     if (room := plans_room()) is not None:
         return _result(reported, busy, None, room)
     try:
-        # a reader is already reading it: its levels come before the next wanted book
-        opened = start_live_levels()
+        # a reader is already reading it: its levels come before the next wanted book. With no
+        # levels to make (FACTORY_LEVELS empty) there is nothing to take it for: pulled, it would
+        # be refused a production and pulled again on every tick.
+        opened = start_live_levels() if settings.FACTORY_LEVELS else None
     except (PromotionError, ValueError) as error:
         logger.warning("The factory could not take a book a reader opened: %s", error)
         opened = None

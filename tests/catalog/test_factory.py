@@ -172,6 +172,26 @@ def test_a_want_in_the_texts_own_language_makes_the_levels(almonium):
     assert SourceDownload.objects.get().production == {"levels": ["B2", "B1"], "languages": []}
 
 
+def test_with_no_levels_set_a_want_in_the_texts_own_language_stops_at_the_shelf(
+    almonium, settings, monkeypatch
+):
+    # the owner turned the automatic levels off on 28 November 2026: a want fetches the text
+    # and nothing is written, judged or paid for until a person starts it
+    meters()
+    settings.FACTORY_LEVELS = []
+    almonium.queue = [{**ROW, "language": "EN"}]
+    edition, readers = opened_book(monkeypatch)
+
+    result = factory.tick()
+
+    download = SourceDownload.objects.get()
+    assert download.production == {}
+    assert result["started"] == download.edition.slug
+    # a book a reader opened is not pulled for levels there are none of
+    assert readers.pulled == []
+    assert not edition.pipeline_runs.exists()
+
+
 def test_nothing_starts_without_room_on_both_plans(almonium):
     meters(codex=90)
     assert "Codex" in factory.tick()["reason"]
