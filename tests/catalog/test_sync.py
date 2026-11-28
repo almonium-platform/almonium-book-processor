@@ -53,6 +53,10 @@ def environment(settings, tmp_path, monkeypatch):
     monkeypatch.setenv("ALMONIUM_BOOKS_PROMOTION_TOKEN_PROD", "secret")
     # landing a published edition here tells this environment's Almonium; not in a test
     monkeypatch.setattr(sync, "queue_publications", lambda slugs: list(slugs))
+    # the sweep that publishes what is ready has tests of its own below
+    from almonium_book_processor.catalog.release_state import set_auto_publish
+
+    set_auto_publish(False)
 
 
 def side(fingerprint, hours_ago=0):
@@ -458,3 +462,80 @@ def test_a_held_removal_can_keep_the_other_copies(staff_client):
         "The other environments keep their copies."
         in staff_client.get("/removed/").content.decode()
     )
+
+
+# --- publishing what is ready ---------------------------------------------------------
+
+
+@pytest.fixture
+def ready_sweep(monkeypatch):
+    """What the sweep would hand to publication, without a product API."""
+
+    from almonium_book_processor.catalog import release_state
+
+    sent: list[str] = []
+    monkeypatch.setattr(
+        release_state,
+        "queue_bulk_publications",
+        lambda editions: sent.extend(edition.slug for edition in editions) or editions,
+    )
+    return sent
+
+
+def test_a_ready_edition_is_published_by_itself_unless_switched_off(ready_sweep, monkeypatch):
+    from almonium_book_processor.catalog import release_state
+
+    ready = build_edition(slug="ready-en")
+    monkeypatch.setattr(release_state, "editions_to_publish", lambda: [ready])
+
+    release_state.set_auto_publish(True)
+    release_state.publish_ready_automatically()
+    assert ready_sweep == ["ready-en"]
+
+    release_state.set_auto_publish(False, by="editor")
+    release_state.publish_ready_automatically()
+    assert ready_sweep == ["ready-en"]  # nothing more
+    assert release_state.publish_switch().changed_by == "editor"
+
+
+def test_an_edition_unpublished_by_hand_stays_down_and_so_do_its_derived(ready_sweep, monkeypatch):
+    from almonium_book_processor.catalog import release_state
+
+    source = build_edition(slug="taken-down-en")
+    derived = build_edition(
+        slug="taken-down-uk",
+        source_edition=source,
+        edition_type=Edition.EditionType.MACHINE_TRANSLATION,
+    )
+    other = build_edition(slug="other-en")
+    Edition.objects.filter(id=source.id).update(keep_unpublished=True)
+    monkeypatch.setattr(release_state, "editions_to_publish", lambda: [source, derived, other])
+    release_state.set_auto_publish(True)
+
+    release_state.publish_ready_automatically()
+
+    assert ready_sweep == ["other-en"]
+
+
+def test_unpublishing_by_hand_marks_the_edition_to_stay_down(monkeypatch):
+    from almonium_book_processor.catalog import tasks
+
+    edition = build_edition(slug="unpublished-en", status=Edition.Status.PUBLISHED)
+    monkeypatch.setattr(tasks, "withdraw_from_almonium", lambda item: True)
+
+    tasks.unpublish_edition.run(str(edition.id))
+
+    edition.refresh_from_db()
+    assert edition.status == Edition.Status.READY and edition.keep_unpublished is True
+
+
+def test_the_dashboard_switches_auto_publish(staff_client):
+    from almonium_book_processor.catalog.release_state import publish_switch, set_auto_publish
+
+    set_auto_publish(True)
+    assert "Turn auto-publish off" in staff_client.get("/").content.decode()
+
+    staff_client.post("/sync/", {"action": "auto-publish-off"})
+
+    assert publish_switch().auto_publish is False
+    assert "Turn auto-publish on" in staff_client.get("/").content.decode()

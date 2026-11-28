@@ -200,6 +200,10 @@ class Edition(TimestampedModel):
     # A translation the product API ordered goes out on its own once it lands
     # clean; one that needs review still waits for an editor.
     auto_publish = models.BooleanField(default=False)
+    # Set when a person unpublishes the edition, cleared when it is published again: the
+    # automatic publication of ready editions (release_state.publish_ready_automatically)
+    # leaves it alone. This environment's own; it does not travel.
+    keep_unpublished = models.BooleanField(default=False)
     # Withdrawing a published edition is a request Almonium has to confirm
     # before the text may go, so it is not instantaneous and it can fail.
     # Recording it here is the only thing that makes a removal visible while it
@@ -1388,6 +1392,21 @@ class PlanRouting(TimestampedModel):
 
     def __str__(self) -> str:
         return f"{self.provider}: {self.get_mode_display()}"
+
+
+class PublishSwitch(TimestampedModel):
+    """Whether ready editions are published by themselves here; one row, pressed on the dashboard.
+
+    No row is on: a ready edition is published on the next pass of the sync loop, and from
+    there the sync carries it to the other environments (docs/SYNC.md).
+    """
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    auto_publish = models.BooleanField(default=True)
+    changed_by = models.CharField(max_length=150, blank=True)
+
+    def __str__(self) -> str:
+        return "auto-publish on" if self.auto_publish else "auto-publish off"
 
 
 class FactorySwitch(TimestampedModel):

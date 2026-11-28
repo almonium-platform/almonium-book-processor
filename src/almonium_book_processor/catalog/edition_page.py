@@ -264,6 +264,12 @@ def next_step(edition: Edition, context: dict[str, Any]) -> dict[str, Any]:
             return {"kind": "publish", "blocked": blocked, "text": blocked}
         if pending:
             return {"kind": "wait", "text": "Publication is running. Reload in a moment."}
+        if edition.keep_unpublished:
+            return {
+                "kind": "publish",
+                "text": "Unpublished by hand, so it is not published automatically. Publishing it "
+                "sends it to Almonium again, and the sync carries it on.",
+            }
         if failed is not None:
             return {
                 "kind": "publish",

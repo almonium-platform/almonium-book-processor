@@ -6,6 +6,13 @@ keeps only what is open. Cross-repository work names its repository.
 
 ## 2026-11-28
 
+- A ready edition is published by itself on each sync pass (on by default, a
+  switch per environment on the dashboard), and the sync carries it to the
+  other environments. Publication's own gates still hold it back; an edition
+  unpublished by hand stays down (`Edition.keep_unpublished`, migration 0060),
+  with what was generated from it. Of the 36 ready editions here, one had been
+  taken down by hand and 35 wait on their gates, so turning this on published
+  nothing.
 - The published library is kept in step between the laptop, staging and
   production (`catalog/sync.py`, `docs/SYNC.md`, migration 0059). Every 15
   minutes each environment compares the fingerprints of its published public

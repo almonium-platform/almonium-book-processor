@@ -33,9 +33,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         if not settings.SYNC_PEERS and not options["peer"]:
-            self.stdout.write("No peers (SYNC_PEERS is empty); nothing to sync.")
-            if not options["every"]:
-                return
+            self.stdout.write("No peers (SYNC_PEERS is empty); only ready editions are published.")
         while True:
             self._pass(options)
             if not options["every"]:
@@ -43,6 +41,15 @@ class Command(BaseCommand):
             time.sleep(options["every"])
 
     def _pass(self, options):
+        if not options["peer"] and not settings.SYNC_PEERS:
+            if not options["dry_run"]:
+                from almonium_book_processor.catalog.release_state import (
+                    publish_ready_automatically,
+                )
+
+                published = publish_ready_automatically()
+                self.stdout.write(f"Published {len(published)} ready edition(s) here.")
+            return
         if options["peer"]:
             runs = [sync_with(options["peer"], dry_run=options["dry_run"])]
         else:

@@ -188,10 +188,15 @@ def _peer_sync_context() -> dict:
     """The sync between environments, for the dashboard's panel (catalog/sync.py)."""
 
     from almonium_book_processor.catalog import sync
+    from almonium_book_processor.catalog.release_state import publish_switch
 
-    if not sync.peers():
-        return {}
-    return {"peers": sync.status(), "held": sync.held_removals(), "push": settings.SYNC_PUSH}
+    return {
+        "peers": sync.status(),
+        "held": sync.held_removals(),
+        "push": settings.SYNC_PUSH,
+        "switch": publish_switch(),
+        "kept": Edition.objects.filter(status=Edition.Status.READY, keep_unpublished=True).count(),
+    }
 
 
 def _entries_context() -> dict:
@@ -2258,7 +2263,18 @@ def sync_action_view(request: HttpRequest) -> HttpResponse:
 
     action = request.POST.get("action", "")
     back = request.POST.get("back") or "dashboard"
-    if action == "run":
+    if action in ("auto-publish-on", "auto-publish-off"):
+        from almonium_book_processor.catalog.release_state import set_auto_publish
+
+        on = action == "auto-publish-on"
+        set_auto_publish(on, by=request.user.get_username())
+        messages.success(
+            request,
+            "Ready editions are published on the next pass, and the sync carries them on."
+            if on
+            else "Ready editions wait for a person to publish them.",
+        )
+    elif action == "run":
         sync_peers_now.delay()
         messages.success(request, "A sync pass is queued; this page shows it once it has run.")
     elif action in ("keep-ours", "keep-theirs"):

@@ -580,3 +580,44 @@ def queue_bulk_publications(editions: list[Edition]) -> list[Edition]:
         else:
             chain(*[publish_edition.si(str(ed.id)) for ed in group]).apply_async()
     return editions
+
+
+def publish_switch():
+    from almonium_book_processor.catalog.models import PublishSwitch
+
+    return PublishSwitch.objects.filter(pk=1).first() or PublishSwitch(pk=1)
+
+
+def set_auto_publish(on: bool, *, by: str = "") -> None:
+    from almonium_book_processor.catalog.models import PublishSwitch
+
+    PublishSwitch.objects.update_or_create(
+        pk=1, defaults={"auto_publish": on, "changed_by": by[:150]}
+    )
+
+
+def publish_ready_automatically() -> list[Edition]:
+    """Publish here every ready public edition that passes its gates, unless switched off.
+
+    The gates are publication's own (``tasks.publication_blocker``): a level that failed its
+    difficulty or fidelity gate, an edition in review or without a level is not published.
+    An edition a person unpublished stays down (``keep_unpublished``), and so does every
+    edition generated from it. Published here, the sync carries it to the other environments.
+    """
+
+    if not publish_switch().auto_publish:
+        return []
+    held = set(
+        Edition.objects.filter(status=Edition.Status.READY, keep_unpublished=True).values_list(
+            "id", flat=True
+        )
+    )
+    chosen: list[Edition] = []
+    for edition in editions_to_publish():
+        if edition.status != Edition.Status.READY:
+            continue  # a stale publication is a person's "Update in Almonium", not this sweep
+        if edition.id in held or edition.source_edition_id in held:
+            held.add(edition.id)
+            continue
+        chosen.append(edition)
+    return queue_bulk_publications(chosen) if chosen else []

@@ -858,7 +858,16 @@ def publish_edition(edition_id: str) -> None:
         edition.published_book_id = book_id
         edition.status = Edition.Status.PUBLISHED
         edition.published_at = timezone.now()
-        edition.save(update_fields=["published_book_id", "status", "published_at", "updated_at"])
+        edition.keep_unpublished = False
+        edition.save(
+            update_fields=[
+                "published_book_id",
+                "status",
+                "published_at",
+                "keep_unpublished",
+                "updated_at",
+            ]
+        )
         run.status = PipelineRun.Status.SUCCEEDED
         run.progress = 100
         run.finished_at = timezone.now()
@@ -1036,8 +1045,9 @@ def unpublish_edition(edition_id: str) -> None:
     if blocked := unpublish_blocker(edition):
         raise ValueError(blocked)
     withdraw_from_almonium(edition)
+    # a person took it down: the automatic publication of ready editions leaves it alone
     Edition.objects.filter(id=edition.id).update(
-        status=Edition.Status.READY, updated_at=timezone.now()
+        status=Edition.Status.READY, keep_unpublished=True, updated_at=timezone.now()
     )
     logger.info("Unpublished edition %s; it stays here as ready", edition_id)
 

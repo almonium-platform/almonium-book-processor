@@ -258,8 +258,15 @@ def peers() -> list[str]:
 
 
 def sync_all(*, budget_seconds: float = 240, dry_run: bool = False) -> list[SyncRun]:
-    """One pass over every peer, after bringing this side's fingerprints up to date."""
+    """One pass over every peer, after publishing what is ready here (unless switched off)
+    and bringing this side's fingerprints up to date."""
 
+    if not dry_run:
+        from almonium_book_processor.catalog.release_state import publish_ready_automatically
+
+        published = publish_ready_automatically()
+        if published:
+            logger.info("Published %s ready edition(s) here", len(published))
     fingerprints(library(), budget_seconds=budget_seconds)
     return [sync_with(peer, dry_run=dry_run) for peer in peers()]
 

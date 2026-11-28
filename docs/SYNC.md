@@ -6,6 +6,17 @@ open books as they arrive. There is no single source of truth. Every 15 minutes 
 environment compares its published library with its peers' and takes over what the other did
 since they last agreed (`catalog/sync.py`, `manage.py sync_peers`).
 
+## Publishing what is ready
+
+By default every environment publishes its ready editions by itself, on each pass, and the
+sync then carries them to the others. An edition is published only once it passes publication's
+own gates (`tasks.publication_blocker`): reviewed, with a level and confirmed metadata, and for
+an adaptation its difficulty and fidelity gates. An edition a person unpublishes is marked
+`keep_unpublished` and stays down, with every edition generated from it, until a person
+publishes it again; migration 0060 marked the ready editions that had been published once.
+The dashboard's **Publication and sync** panel has the switch (`PublishSwitch`) to turn it off
+in one environment; the sync still carries what is published.
+
 ## What travels
 
 The library work the system makes and serves to everyone: the **published** editions of

@@ -212,12 +212,15 @@
   {% if peer_sync %}
   <details class="book-queue" id="peer-sync"{% for row in peer_sync.peers %}{% if row.conflicts or row.failed %} open{% endif %}{% endfor %}>
     <summary class="book-queue-head">
-      <span class="book-queue-count"><strong>Sync between environments</strong></span>
+      <span class="book-queue-count"><strong>Publication and sync</strong></span>
+      <span class="status{% if peer_sync.switch.auto_publish %} status-succeeded{% endif %}" title="{% if peer_sync.switch.changed_by %}Last pressed by {{ peer_sync.switch.changed_by }} {{ peer_sync.switch.updated_at|timesince }} ago{% else %}On by default{% endif %}">Auto-publish {% if peer_sync.switch.auto_publish %}on{% else %}off{% endif %}</span>
       {% for row in peer_sync.peers %}<span class="status{% if row.running %} status-review{% elif row.conflicts or row.failed %} status-review{% elif row.finished.status == 'done' %} status-succeeded{% elif row.finished %} status-failed{% endif %}">{{ row.peer }}{% if row.running %} · syncing{% elif row.conflicts %} · {{ row.conflicts|length }} conflict{{ row.conflicts|length|pluralize }}{% elif row.finished %} · {{ row.finished.get_status_display|lower }}{% else %} · never{% endif %}</span>{% endfor %}
-      <span class="book-queue-tick">Every 15 minutes this environment pulls from its peers{% if peer_sync.push %} and pushes to them{% endif %}; removals reach the other copies after a day.</span>
+      <span class="book-queue-tick">Every 15 minutes {% if peer_sync.switch.auto_publish %}ready editions are published here and {% endif %}{% if peer_sync.peers %}this environment pulls from its peers{% if peer_sync.push %} and pushes to them{% endif %}; removals reach the other copies after a day{% else %}nothing is synced: no peers are configured{% endif %}.</span>
     </summary>
     <div class="book-queue-actions">
-      <form method="post" action="{% url 'catalog:sync-action' %}">{% csrf_token %}<input type="hidden" name="action" value="run"><button class="button button-small" type="submit" title="Compare with every peer now instead of waiting for the next pass; no model is called">Sync now</button></form>
+      {% if peer_sync.peers %}<form method="post" action="{% url 'catalog:sync-action' %}">{% csrf_token %}<input type="hidden" name="action" value="run"><button class="button button-small" type="submit" title="Publish what is ready and compare with every peer now instead of waiting for the next pass; no model is called">Sync now</button></form>{% endif %}
+      <form method="post" action="{% url 'catalog:sync-action' %}">{% csrf_token %}<input type="hidden" name="action" value="auto-publish-{% if peer_sync.switch.auto_publish %}off{% else %}on{% endif %}"><button class="button button-small button-secondary" type="submit" title="{% if peer_sync.switch.auto_publish %}Ready editions wait for a person to publish them; the sync still carries what is published{% else %}Every ready edition that passes its gates is published on the next pass, and the sync carries it to the other environments{% endif %}">{% if peer_sync.switch.auto_publish %}Turn auto-publish off{% else %}Turn auto-publish on{% endif %}</button></form>
+      <small class="muted">An edition passes its gates first: review, a level, the adaptation's difficulty and fidelity. {% if peer_sync.kept %}{{ peer_sync.kept }} unpublished by hand stay{{ peer_sync.kept|pluralize:"s," }} down.{% endif %}</small>
     </div>
     {% for row in peer_sync.peers %}
     <div class="sync-peer">
