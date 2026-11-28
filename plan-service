@@ -14,6 +14,8 @@
 #        ./plan-service status | logs <name> [lines] | uninstall <name>
 #        ./plan-service install-lexicon     the timer that runs the dictionary's entry writers as
 #                                           the Operations page sets them (lexicon_writers.py)
+#        ./plan-service install-sync        the timer that keeps the published library in step
+#                                           with SYNC_PEERS every 15 minutes (catalog/sync.py)
 #
 # The unit is written for this checkout and with this shell's PATH, which is where the worker
 # finds the claude and codex CLIs: install it from a shell in which both run.
@@ -186,6 +188,34 @@ WantedBy=timers.target
 UNIT
     systemctl --user daemon-reload
     systemctl --user enable --now almonium-lexicon-writers.timer
+    ;;
+  install-sync)
+    mkdir -p "$config/systemd/user"
+    # every quarter of an hour the laptop pulls what its peers changed and pushes what they
+    # lack (SYNC_PEERS, SYNC_PUSH in .env); nothing reaches it, so it starts every exchange
+    cat > "$config/systemd/user/almonium-sync.service" <<UNIT
+[Unit]
+Description=Almonium book processor: one sync pass with the other environments
+
+[Service]
+Type=oneshot
+WorkingDirectory=$repo
+Environment=PATH=$PATH
+ExecStart=$repo/plan-manage sync_peers
+UNIT
+    cat > "$config/systemd/user/almonium-sync.timer" <<UNIT
+[Unit]
+Description=Almonium book processor: sync with the other environments every 15 minutes
+
+[Timer]
+OnBootSec=6min
+OnUnitActiveSec=15min
+
+[Install]
+WantedBy=timers.target
+UNIT
+    systemctl --user daemon-reload
+    systemctl --user enable --now almonium-sync.timer
     ;;
   status) systemctl --user --no-pager status 'almonium-plan-worker@*' ;;
   logs) journalctl --user -u "$unit" -n "${3:-100}" --no-pager ;;

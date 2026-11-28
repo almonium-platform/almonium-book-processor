@@ -1,0 +1,96 @@
+# Sync between environments
+
+The laptop, staging and production each hold the published library, and each is precious:
+the laptop is where books are made and it can die with its disk, production is where readers
+open books as they arrive. There is no single source of truth. Every 15 minutes each
+environment compares its published library with its peers' and takes over what the other did
+since they last agreed (`catalog/sync.py`, `manage.py sync_peers`).
+
+## What travels
+
+The library work the system makes and serves to everyone: the **published** editions of
+**public** works, with the editions they were generated from. A reader's own import, cards and
+progress never travel, and neither does the AI ledger or an environment's publication runs.
+An edition a peer holds unpublished is left alone there.
+
+## How a pass decides
+
+Each environment keeps, per peer and edition, the fingerprint both held when they last agreed
+(`SyncPeerEdition.base`). The fingerprint is the edition's content as its promotion bundle
+carries it, without what each environment keeps for itself: its publication status, its last
+save, the name its storage gave the source file, and who reviewed it by username. A copy that
+landed unchanged fingerprints the same as its origin. Computing it takes seconds on a long
+book, so it is kept (`EditionFingerprint`) with the change it was computed for and computed
+again only after the edition changes.
+
+| Here | There | The pass |
+|---|---|---|
+| missing | published | pulls it and publishes it here |
+| unchanged since the agreement | changed | pulls the new version |
+| changed | unchanged | pushes it (laptop) or waits for the peer to pull it |
+| changed | changed | flags a conflict; nothing is overwritten |
+| at a first meeting, different | different | the newer content goes; a tie is a conflict |
+| has it | removed it a day ago or more | withdraws it from Almonium here, then purges it |
+
+A derived edition waits until its source is settled, because its bundle carries the source.
+A pass moves at most `SYNC_MAX_TRANSFERS` editions per peer (10), so a first meeting is spread
+over several passes. A peer on a different bundle schema or catalog migration blocks the pass
+with the reason, as promotion does.
+
+## Who starts what
+
+Nothing can reach the laptop, so the laptop starts every exchange with both peers: it pulls
+what they changed and pushes what they lack (`SYNC_PUSH=true`). Staging and production pull
+from each other and never push; each deployed slot runs a `sync` service
+(`manage.py sync_peers --every 900`, almonium-infra's books compose template). A book a reader
+opened on production reaches staging on staging's next pass and the laptop on the laptop's
+next pass while it is on.
+
+## Removals
+
+A removal waits `SYNC_REMOVAL_HOLD_HOURS` (24) before it reaches the other copies, counted from
+the first removal, however many environments it passes through. While it waits, the Removed
+books page and the dashboard say when it will spread and offer **Keep the other copies**: the
+removal then stays where it was made, and the next pass brings the book back from a peer. A
+removal that arrives by sync is recorded with the environment and time of the first removal.
+Removals made before the sync existed were each environment's own and do not spread
+(migration 0059).
+
+## Conflicts
+
+An edition changed on both sides since they last agreed is listed in the dashboard's
+**Sync between environments** panel with two answers: **Keep this copy** (the peer takes it)
+or **Take the peer's** (it replaces this one). The answer only moves the point of agreement;
+the next pass moves the edition.
+
+## Seeing it
+
+The top bar shows the sync's state on every staff page: green when every peer had a pass in
+the last 45 minutes and nothing waits for a person, amber for a conflict, a blocked or failed
+pass or a peer not heard from, a pulsing dot while a pass runs. The dashboard's panel shows each
+peer's last pass, what it moved, conflicts, failures and held removals, and a **Sync now**
+button.
+
+## Spending
+
+A pass calls no model: a bundle is data. Publishing a pulled book asks for its cover where the
+judge's plan is signed in (the laptop), once per work.
+
+## Configuration
+
+| Setting | Laptop | Staging | Production |
+|---|---|---|---|
+| `SYNC_PEERS` | `staging,prod` | `prod` | `staging` |
+| `SYNC_PUSH` | `true` | `false` | `false` |
+| promotion targets | staging, prod | prod | staging |
+
+The laptop runs the pass on a user timer: `./plan-service install-sync`. Before turning
+`SYNC_PUSH` on, run `./plan-manage sync_peers --dry-run` and read what it would push: every
+edition published on the laptop and missing on a peer goes to that peer and is published there.
+
+## Backups
+
+Production's books database is dumped daily at about 03:20 UTC and kept in Backblaze B2 for
+7 days, 4 weeks and 3 months (almonium-infra `README.md`, PostgreSQL backups). Staging's is not
+backed up, and neither environment's media directory is: a purged book's source file comes
+back only from another environment's copy, which is what the removal hold is for.

@@ -144,6 +144,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
             "factory": _factory_context(),
             "alignment": alignment_overview(),
             "sync": _promotion_sync_context(request),
+            "peer_sync": _peer_sync_context(),
             **_entries_context(),
         },
     )
@@ -181,6 +182,16 @@ def _promotion_sync_context(request: HttpRequest) -> dict:
         "has_pull": any(row["pull_count"] for row in targets),
         "has_error": any(row["remote"] and row["remote"].get("error") for row in targets),
     }
+
+
+def _peer_sync_context() -> dict:
+    """The sync between environments, for the dashboard's panel (catalog/sync.py)."""
+
+    from almonium_book_processor.catalog import sync
+
+    if not sync.peers():
+        return {}
+    return {"peers": sync.status(), "held": sync.held_removals(), "push": settings.SYNC_PUSH}
 
 
 def _entries_context() -> dict:
@@ -255,6 +266,8 @@ def removed_books(request: HttpRequest) -> HttpResponse:
     that never completed is visible.
     """
 
+    from almonium_book_processor.catalog.sync import held_removals as sync_held_removals
+
     tombstones = (
         EditionTombstone.objects.select_related("purged_by")
         .annotate(ai_run_count=Count("ai_runs"), ai_cost_usd=Sum("ai_runs__estimated_cost_usd"))
@@ -265,6 +278,8 @@ def removed_books(request: HttpRequest) -> HttpResponse:
         request,
         "catalog/removed.html",
         {
+            "held_until": {row["tombstone"].id: row["spreads_at"] for row in sync_held_removals()},
+            "syncing": bool(settings.SYNC_PEERS),
             "page": page,
             "removed_count": page.paginator.count,
             "withdrawing": (
@@ -2231,6 +2246,55 @@ def lexicon_publish_view(request: HttpRequest) -> HttpResponse:
     except ValueError as error:
         messages.error(request, str(error))
     return redirect(back)
+
+
+@staff_member_required
+@require_POST
+def sync_action_view(request: HttpRequest) -> HttpResponse:
+    """The sync's buttons: a pass now, a person's answer to a conflict, keeping the copies."""
+
+    from almonium_book_processor.catalog import sync
+    from almonium_book_processor.catalog.tasks import sync_peers_now
+
+    action = request.POST.get("action", "")
+    back = request.POST.get("back") or "dashboard"
+    if action == "run":
+        sync_peers_now.delay()
+        messages.success(request, "A sync pass is queued; this page shows it once it has run.")
+    elif action in ("keep-ours", "keep-theirs"):
+        row = sync.settle_conflict(
+            request.POST.get("peer", ""),
+            request.POST.get("edition_id", ""),
+            keep=action.removeprefix("keep-"),
+        )
+        what = (
+            "this copy stays and the peer takes it"
+            if action == "keep-ours"
+            else "the peer's copy replaces this one"
+        )
+        messages.success(request, f"{row.slug}: {what} on the next pass.")
+    elif action in ("keep-ours-all", "keep-theirs-all"):
+        peer = request.POST.get("peer", "")
+        keep = action.removeprefix("keep-").removesuffix("-all")
+        settled = sync.settle_conflicts(peer, keep=keep)
+        messages.success(
+            request,
+            f"{settled} conflict{'s' * (settled != 1)} with {peer} settled: "
+            + ("the copies here stay." if keep == "ours" else f"{peer}'s copies replace them.")
+            + " The next pass moves them.",
+        )
+    elif action == "keep-copies":
+        tombstone = get_object_or_404(EditionTombstone, id=request.POST.get("tombstone_id"))
+        sync.keep_copies(tombstone)
+        messages.success(
+            request,
+            f"The other environments keep {tombstone.title}; the next pass brings it back here.",
+        )
+    else:
+        messages.error(request, "Unknown sync action.")
+    if back == "removed":
+        return redirect("catalog:removed-books")
+    return redirect(f"{reverse('catalog:dashboard')}#peer-sync")
 
 
 @staff_member_required

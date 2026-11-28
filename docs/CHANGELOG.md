@@ -6,6 +6,21 @@ keeps only what is open. Cross-repository work names its repository.
 
 ## 2026-11-28
 
+- The published library is kept in step between the laptop, staging and
+  production (`catalog/sync.py`, `docs/SYNC.md`, migration 0059). Every 15
+  minutes each environment compares the fingerprints of its published public
+  editions with each peer's against what they last agreed: it pulls what only
+  the peer changed, pushes what only it changed (the laptop, which nobody can
+  reach) or lets the peer pull it, flags what both changed, and removes a copy
+  a day after a peer removed it. The fingerprint leaves out what each
+  environment keeps for itself, so a copy that landed unchanged fingerprints
+  as its origin; it is cached per edition (Bleak House takes ten seconds).
+  The top bar shows the sync's state, the dashboard has a panel with each
+  peer's last pass, conflicts and held removals, and the Removed books page
+  can keep the other copies of a removal. Removals made before this do not
+  spread. `manage.py sync_peers [--dry-run] [--every 900]`,
+  `./plan-service install-sync` for the laptop's timer; almonium-infra runs a
+  `sync` service per slot and gives production staging as a target.
 - Live fetches that never got a text are removed
   (`services.clear_abandoned_live_ingests`, called when the next live text is
   asked for): fetched live, download failed, never published, no paragraph

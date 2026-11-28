@@ -278,6 +278,7 @@ urlpatterns = [
     path("plan-accounts/details/", views.plan_account_details_view, name="plan-account-details"),
     path("plan-accounts/routing/", views.plan_routing_view, name="plan-routing"),
     path("factory/switch/", views.factory_switch_view, name="factory-switch"),
+    path("sync/", views.sync_action_view, name="sync-action"),
     path("operations/writers/", views.lexicon_writer_view, name="lexicon-writer"),
     path("operations/writers/publish/", views.lexicon_publish_view, name="lexicon-publish"),
     path("editions/<uuid:edition_id>/pause/", views.book_pause_view, name="book-pause"),

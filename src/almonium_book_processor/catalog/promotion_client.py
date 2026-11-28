@@ -22,6 +22,7 @@ TOKEN_HEADER = "X-Almonium-Books-Promotion-Token"
 CAPABILITIES_PATH = "/api/v1/internal/promotions/capabilities/"
 IMPORT_PATH = "/api/v1/internal/promotions/"
 EXPORTS_PATH = "/api/v1/internal/promotions/exports/"
+REMOVALS_PATH = "/api/v1/internal/promotions/removals/"
 # A small answer about what the target runs; and a whole edition landing in
 # one transaction, or being bundled, which stays under the request timeout.
 CAPABILITIES_TIMEOUT_SECONDS = 15
@@ -126,6 +127,21 @@ class PromotionClient:
             request,
             timeout=CAPABILITIES_TIMEOUT_SECONDS,
             failure=f"Could not ask {self.target.name} what it offers",
+        )
+
+    def remove(self, removal: dict[str, Any]) -> dict[str, Any]:
+        """Tell the target an edition was removed where it cannot pull from (catalog/sync.py)."""
+
+        request = Request(
+            f"{self.base_url}{REMOVALS_PATH}",
+            data=json.dumps(removal).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        return self._request(
+            request,
+            timeout=IMPORT_TIMEOUT_SECONDS,
+            failure=f"Telling {self.target.name} of a removal failed",
         )
 
     def pull(self, slug: str) -> bytes:

@@ -209,6 +209,72 @@
       <p class="muted"><a href="{% url 'catalog:operations' %}?show=entries">Entries by language and by writer</a></p>
     </div>
   </details>
+  {% if peer_sync %}
+  <details class="book-queue" id="peer-sync"{% for row in peer_sync.peers %}{% if row.conflicts or row.failed %} open{% endif %}{% endfor %}>
+    <summary class="book-queue-head">
+      <span class="book-queue-count"><strong>Sync between environments</strong></span>
+      {% for row in peer_sync.peers %}<span class="status{% if row.running %} status-review{% elif row.conflicts or row.failed %} status-review{% elif row.finished.status == 'done' %} status-succeeded{% elif row.finished %} status-failed{% endif %}">{{ row.peer }}{% if row.running %} · syncing{% elif row.conflicts %} · {{ row.conflicts|length }} conflict{{ row.conflicts|length|pluralize }}{% elif row.finished %} · {{ row.finished.get_status_display|lower }}{% else %} · never{% endif %}</span>{% endfor %}
+      <span class="book-queue-tick">Every 15 minutes this environment pulls from its peers{% if peer_sync.push %} and pushes to them{% endif %}; removals reach the other copies after a day.</span>
+    </summary>
+    <div class="book-queue-actions">
+      <form method="post" action="{% url 'catalog:sync-action' %}">{% csrf_token %}<input type="hidden" name="action" value="run"><button class="button button-small" type="submit" title="Compare with every peer now instead of waiting for the next pass; no model is called">Sync now</button></form>
+    </div>
+    {% for row in peer_sync.peers %}
+    <div class="sync-peer">
+      <div class="sync-peer-head">
+        <strong>{{ row.peer }}</strong>
+        <span class="muted">{% if row.finished %}last pass {{ row.finished.started_at|date:"j M H:i" }}{% if row.finished.summary.dry_run %} (dry run){% endif %}{% else %}no pass yet{% endif %}</span>
+        {% if row.finished.note %}<span class="sync-peer-note">{{ row.finished.note }}</span>{% endif %}
+      </div>
+      {% if row.words %}<p class="sync-peer-words">{% for word, count in row.words %}<span>{{ count }} {{ word }}</span>{% endfor %}</p>{% elif row.finished.status == 'done' %}<p class="sync-peer-words"><span>In step</span></p>{% endif %}
+      {% if row.conflicts %}
+      <div class="sync-bulk">
+        <span>{{ row.conflicts|length }} edition{{ row.conflicts|length|pluralize }} changed here and on {{ row.peer }} since they last agreed</span>
+        <form method="post" action="{% url 'catalog:sync-action' %}">{% csrf_token %}<input type="hidden" name="action" value="keep-ours-all"><input type="hidden" name="peer" value="{{ row.peer }}"><button class="button button-small button-secondary" type="submit" title="Every copy here stays; {{ row.peer }} takes them on the next pass" onclick="return confirm('Keep this environment\'s copy of all {{ row.conflicts|length }}? {{ row.peer }}\'s changes to them are replaced.')">Keep every copy here</button></form>
+        <form method="post" action="{% url 'catalog:sync-action' %}">{% csrf_token %}<input type="hidden" name="action" value="keep-theirs-all"><input type="hidden" name="peer" value="{{ row.peer }}"><button class="button button-small button-secondary" type="submit" title="{{ row.peer }}'s copies replace these on the next pass" onclick="return confirm('Take {{ row.peer }}\'s copy of all {{ row.conflicts|length }}? The changes made here to them are replaced.')">Take {{ row.peer }}'s for all</button></form>
+      </div>
+      <div class="sync-list">
+        {% for item in row.conflicts %}
+        <div class="sync-row">
+          <a class="sync-slug" href="{% url 'catalog:edition-detail' item.edition_id %}" title="{{ item.slug }}">{{ item.slug }}</a>
+          <span class="sync-what">changed on both sides {{ item.updated_at|date:"j M H:i" }}</span>
+          <span class="sync-choices">
+            <form method="post" action="{% url 'catalog:sync-action' %}">{% csrf_token %}<input type="hidden" name="action" value="keep-ours"><input type="hidden" name="peer" value="{{ row.peer }}"><input type="hidden" name="edition_id" value="{{ item.edition_id }}"><button class="button button-small button-secondary" type="submit" title="This environment's copy stays; {{ row.peer }} takes it on the next pass">Keep this copy</button></form>
+            <form method="post" action="{% url 'catalog:sync-action' %}">{% csrf_token %}<input type="hidden" name="action" value="keep-theirs"><input type="hidden" name="peer" value="{{ row.peer }}"><input type="hidden" name="edition_id" value="{{ item.edition_id }}"><button class="button button-small button-secondary" type="submit" title="{{ row.peer }}'s copy replaces this one on the next pass">Take {{ row.peer }}'s</button></form>
+          </span>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% if row.failed %}
+      <div class="sync-list">
+        {% for item in row.failed %}
+        <div class="sync-row sync-row-failed">
+          <span class="sync-slug" title="{{ item.slug }}">{{ item.slug }}</span>
+          <span class="sync-what">{{ item.note }}</span>
+          <span class="status status-failed">Failed</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+    {% if peer_sync.held %}
+    <div class="sync-peer">
+      <div class="sync-peer-head"><strong>Removals held</strong><span class="muted">a removal made here reaches the other copies a day later</span></div>
+      <div class="sync-list">
+        {% for item in peer_sync.held %}
+        <div class="sync-row">
+          <span class="sync-slug sync-title" title="{{ item.tombstone.edition_slug }}">{{ item.tombstone.title }}</span>
+          <span class="sync-what">removed {{ item.tombstone.removed_at|date:"j M H:i" }} · reaches the other copies {{ item.spreads_at|date:"j M H:i" }}</span>
+          <span class="sync-choices"><form method="post" action="{% url 'catalog:sync-action' %}">{% csrf_token %}<input type="hidden" name="action" value="keep-copies"><input type="hidden" name="tombstone_id" value="{{ item.tombstone.id }}"><button class="button button-small button-secondary" type="submit" title="The other environments keep their copies, and the next pass brings the book back here">Keep the other copies</button></form></span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </details>
+  {% endif %}
   {% if sync.targets or sync.publish_total or sync.publish_queued %}
   <details class="book-queue" id="sync"{% if sync.has_pull or sync.has_error %} open{% endif %}>
     <summary class="book-queue-head">

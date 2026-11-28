@@ -108,9 +108,8 @@ infrastructure vaults and never on a page:
 
 The tokens live in `almonium-infra` under `books.promotion_secrets` in the
 shared vault, one per environment. Staging is deployed with production as a
-target; production has no targets. A laptop's `.env` carries staging's token,
-so a bundle reaches production only through a build that staging already
-served. The promotion token is deliberately not the publisher secret: that
+target and production with staging, so the two can sync with each other
+(`docs/SYNC.md`). A laptop's `.env` carries the tokens of both. The promotion token is deliberately not the publisher secret: that
 one guards what the product API may do on its processor, and it would
 otherwise have to be copied to every machine that promotes.
 

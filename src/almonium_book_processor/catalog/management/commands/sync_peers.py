@@ -1,0 +1,59 @@
+"""Keep the published library in step with the peers in SYNC_PEERS (catalog/sync.py).
+
+./plan-manage sync_peers --dry-run       what one pass would do, moving nothing
+./plan-manage sync_peers                 one pass over every peer
+manage.py sync_peers --every 900         a deployed environment's loop
+"""
+
+import time
+
+from django.conf import settings
+from django.core.management.base import BaseCommand
+
+from almonium_book_processor.catalog.sync import sync_all, sync_with
+
+
+class Command(BaseCommand):
+    help = "Keep the published library in step with this environment's peers (SYNC_PEERS)."
+
+    def add_arguments(self, parser):
+        parser.add_argument("--peer", default="", help="One peer instead of every SYNC_PEERS.")
+        parser.add_argument(
+            "--dry-run", action="store_true", help="Say what a pass would do; move nothing."
+        )
+        parser.add_argument(
+            "--every", type=int, default=0, help="Run a pass every this many seconds, forever."
+        )
+        parser.add_argument(
+            "--budget",
+            type=float,
+            default=240,
+            help="Seconds a pass may spend fingerprinting changed editions before comparing.",
+        )
+
+    def handle(self, *args, **options):
+        if not settings.SYNC_PEERS and not options["peer"]:
+            self.stdout.write("No peers (SYNC_PEERS is empty); nothing to sync.")
+            if not options["every"]:
+                return
+        while True:
+            self._pass(options)
+            if not options["every"]:
+                return
+            time.sleep(options["every"])
+
+    def _pass(self, options):
+        if options["peer"]:
+            runs = [sync_with(options["peer"], dry_run=options["dry_run"])]
+        else:
+            runs = sync_all(budget_seconds=options["budget"], dry_run=options["dry_run"])
+        for run in runs:
+            counts = ", ".join(
+                f"{key} {len(value)}"
+                for key, value in sorted(run.summary.items())
+                if isinstance(value, list)
+            )
+            self.stdout.write(
+                f"{run.peer}: {run.status}{' (dry run)' if options['dry_run'] else ''}"
+                f" · {counts or 'nothing to do'}" + (f" · {run.note}" if run.note else "")
+            )

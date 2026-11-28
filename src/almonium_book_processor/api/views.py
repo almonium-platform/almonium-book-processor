@@ -421,6 +421,32 @@ class PromotionExportListView(APIView):
         return Response(export_listing())
 
 
+class PromotionRemovalView(APIView):
+    """A peer that cannot be pulled from says it removed an edition (catalog/sync.py).
+
+    The removal is taken only once it is older than the hold, checked here as well, and only
+    for an edition that nothing generated here still depends on.
+    """
+
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [PromotionPermission]
+
+    def post(self, request):
+        from almonium_book_processor.catalog.sync import receive_removal
+
+        missing = [
+            name for name in ("edition_id", "reason", "removed_at") if not request.data.get(name)
+        ]
+        if missing:
+            return Response(
+                {"message": f"Missing {', '.join(missing)}."}, status=status.HTTP_400_BAD_REQUEST
+            )
+        try:
+            return Response(receive_removal(dict(request.data)))
+        except (PromotionError, ValueError) as error:
+            return Response({"message": str(error)}, status=status.HTTP_400_BAD_REQUEST)
+
+
 class PromotionExportView(APIView):
     """The bundle an edition would be promoted as, for a puller to import."""
 

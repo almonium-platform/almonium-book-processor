@@ -1033,3 +1033,28 @@ span.toolbar-step { color: var(--line); background: transparent; }
 @media (max-width: 700px) {
   .spend-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Sync between environments (catalog/sync.py): the top bar's chip and the dashboard's panel */
+.sync-chip { display: inline-flex; align-items: center; gap: .4rem; border-radius: 999px; padding: .2rem .65rem; font-size: .78rem; font-weight: 700; text-decoration: none; background: #e9e1d4; color: var(--muted); }
+.sync-dot { width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; flex: none; }
+.sync-ok { background: #e1eee5; color: var(--green); }
+.sync-attention { background: #f3e4c4; color: var(--amber); }
+.sync-running { background: #f0e2d6; color: var(--accent); }
+.sync-running .sync-dot { animation: sync-pulse 1.2s ease-in-out infinite; }
+@keyframes sync-pulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .sync-running .sync-dot { animation: none; } }
+.sync-peer { padding: .6rem 1rem; border-top: 1px solid var(--line); }
+.sync-peer-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .8rem; font-size: .88rem; }
+.sync-peer-note { color: var(--red); font-size: .8rem; overflow-wrap: anywhere; }
+.sync-peer-words { display: flex; flex-wrap: wrap; gap: .3rem .9rem; margin: .35rem 0 0; color: var(--muted); font-size: .8rem; }
+.sync-choices { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-end; }
+.sync-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; margin: .6rem 0 .3rem; }
+.sync-bulk > span { flex: 1 1 24ch; color: var(--muted); }
+.sync-list { max-height: 22rem; overflow-y: auto; }
+.sync-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; gap: .3rem 1rem; align-items: center; padding: .4rem 0; border-top: 1px solid var(--line); }
+.sync-slug { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; font-weight: 600; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sync-title { font-family: inherit; font-size: .85rem; }
+.sync-what { color: var(--muted); overflow-wrap: anywhere; }
+.sync-row-failed .sync-what { color: var(--red); }
+@media (max-width: 700px) { .sync-row { grid-template-columns: minmax(0, 1fr); } .sync-choices { justify-content: flex-start; } }
+.tombstone-sync { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: .9rem 0 0; font-size: .85rem; }

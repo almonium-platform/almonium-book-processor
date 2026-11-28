@@ -23,6 +23,7 @@
       <a href="{% url 'catalog:private-imports' %}">User imports</a>
       <a href="{% url 'catalog:removed-books' %}">Removed books</a>
       <a href="{% url 'admin:index' %}" title="Advanced maintenance and configuration">Advanced admin</a>
+      {% if sync_indicator %}<a class="sync-chip sync-{{ sync_indicator.state }}" href="{% url 'catalog:dashboard' %}#peer-sync" title="{{ sync_indicator.title }}"><span class="sync-dot" aria-hidden="true"></span>{{ sync_indicator.label }}</a>{% endif %}
       <span>{{ request.user.get_username }}</span>
     </nav>
   </header>

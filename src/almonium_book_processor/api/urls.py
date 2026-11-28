@@ -17,6 +17,7 @@ from almonium_book_processor.api.views import (
     PromotionExportListView,
     PromotionExportView,
     PromotionImportView,
+    PromotionRemovalView,
     PublishedEditionViewSet,
     SourceIngestDetailView,
     SourceIngestView,
@@ -44,6 +45,11 @@ urlpatterns = [
         "internal/promotions/exports/",
         PromotionExportListView.as_view(),
         name="promotion-exports",
+    ),
+    path(
+        "internal/promotions/removals/",
+        PromotionRemovalView.as_view(),
+        name="promotion-removals",
     ),
     path(
         "internal/promotions/exports/<slug:slug>/",

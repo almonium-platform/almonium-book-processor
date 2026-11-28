@@ -574,7 +574,13 @@ def export_listing() -> dict[str, Any]:
                 if prev is None or last > prev:
                     changed[row["edition_id"]] = last
     unrated = awaiting_levels(ids)
+    from almonium_book_processor.catalog.sync import listing_extras
+
+    # the sync's view: each published edition's fingerprint as known now, and the removals
+    # made here that spread (catalog/sync.py); a build without them is not synced with
+    extras = listing_extras([e for e in editions if e.status == Edition.Status.PUBLISHED])
     return {
+        **extras,
         "processor_version": __version__,
         "bundle_schema_version": BUNDLE_SCHEMA_VERSION,
         "catalog_migration": catalog_migration(),

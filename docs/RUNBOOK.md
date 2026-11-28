@@ -350,6 +350,21 @@ The promote run's summary line says what happened and its error why not
   <slug> bundle.zip` on the source, `manage.py import_edition_bundle
   bundle.zip [--origin laptop] [--publish]` on the target.
 
+## Sync and backups
+
+The published library is kept in step between the laptop, staging and production every 15
+minutes (`docs/SYNC.md`); the top bar shows how it stands. A conflict waits on the dashboard's
+**Sync between environments** panel for a person; a removal waits a day before it reaches the
+other copies, and **Keep the other copies** on the Removed books page stops it. To see what a
+pass would do without moving anything: `./plan-manage sync_peers --dry-run`.
+
+Backups (checked 28 November 2026): production's books database is dumped daily at about
+03:20 UTC to Backblaze B2 (7 daily, 4 weekly, 3 monthly; `ssh oci 'sudo journalctl -u
+db-backup.service -n 50'`). Staging's database is not backed up, and neither environment's
+media directory is, so an uploaded source file exists only in the environments that hold the
+edition. The laptop's database is not backed up either; what it published comes back from
+production by sync, what it never published does not.
+
 ## After a text correction
 
 An approved block revision retires the edition's artifacts. What comes back

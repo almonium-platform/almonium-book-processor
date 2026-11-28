@@ -61,6 +61,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "almonium_book_processor.catalog.context_processors.sync_indicator",
             ],
         },
     }
@@ -454,6 +455,16 @@ FACTORY_LEVELS = [
     for level in os.getenv("FACTORY_LEVELS", "B2,B1").split(",")
     if level.strip()
 ]
+# Sync between environments (catalog/sync.py, docs/SYNC.md): the promotion targets this one
+# keeps its published library in step with. Empty: no sync. A laptop pulls from its peers and
+# pushes to them (SYNC_PUSH), since nothing can reach it; a deployed environment only pulls,
+# and its peers pull from it.
+SYNC_PEERS = [name.strip() for name in os.getenv("SYNC_PEERS", "").split(",") if name.strip()]
+SYNC_PUSH = env_bool("SYNC_PUSH", False)
+# editions carried per peer per pass, so a first meeting is spread over several passes
+SYNC_MAX_TRANSFERS = int(os.getenv("SYNC_MAX_TRANSFERS", "10"))
+# how long a removal waits before it reaches the other environments' copies
+SYNC_REMOVAL_HOLD_HOURS = int(os.getenv("SYNC_REMOVAL_HOLD_HOURS", "24"))
 # the promotion target the finished editions are published to; empty stops at the verdict
 FACTORY_PROMOTE_TO = os.getenv("FACTORY_PROMOTE_TO", "")
 # the promotion targets whose readers' opened books (fetched live, not rated yet) this host

@@ -47,6 +47,8 @@ def purge_edition(
     actor: AbstractBaseUser | None = None,
     withdrawn: bool = False,
     force: bool = False,
+    removed_at=None,
+    removed_on: str = "",
 ) -> EditionTombstone:
     """Destroy an edition's content and leave an auditable tombstone.
 
@@ -79,21 +81,30 @@ def purge_edition(
         raise ValueError(f"Purge the editions generated from this one first: {titles}")
 
     work = edition.work
-    tombstone = EditionTombstone.objects.create(
+    # ``removed_at`` and ``removed_on`` name the environment that removed the book first, when
+    # the sync brings its removal here (catalog/sync.py). A book removed, brought back from a
+    # peer and removed again keeps one record, the latest, and the ledger rows of both lives.
+    tombstone, _ = EditionTombstone.objects.update_or_create(
         edition_id=edition.id,
-        edition_slug=edition.slug,
-        work_slug=work.slug,
-        title=edition.title,
-        author=edition.author,
-        language=edition.language,
-        edition_type=edition.edition_type,
-        source_sha256=edition.source_sha256,
-        word_count=edition.word_count,
-        was_published=edition.published_book_id is not None,
-        published_book_id=edition.published_book_id,
-        reason=reason,
-        notes=notes,
-        purged_by=actor if actor is not None and actor.is_authenticated else None,
+        defaults=dict(
+            removed_at=removed_at or timezone.now(),
+            removed_on=removed_on,
+            spread=True,
+            purged_at=timezone.now(),
+            edition_slug=edition.slug,
+            work_slug=work.slug,
+            title=edition.title,
+            author=edition.author,
+            language=edition.language,
+            edition_type=edition.edition_type,
+            source_sha256=edition.source_sha256,
+            word_count=edition.word_count,
+            was_published=edition.published_book_id is not None,
+            published_book_id=edition.published_book_id,
+            reason=reason,
+            notes=notes,
+            purged_by=actor if actor is not None and actor.is_authenticated else None,
+        ),
     )
     # The payloads carry the book's own words. Keep the counts and the cost.
     AIRun.objects.filter(edition=edition).update(

@@ -1,0 +1,460 @@
+from __future__ import annotations
+
+from datetime import timedelta
+
+import pytest
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from almonium_book_processor.catalog import sync
+from almonium_book_processor.catalog.models import (
+    Edition,
+    EditionTombstone,
+    RemovalReason,
+    SyncPeerEdition,
+    SyncRun,
+)
+from almonium_book_processor.catalog.promotion import (
+    export_bundle,
+    export_listing,
+    import_bundle,
+)
+from almonium_book_processor.catalog.purge import purge_edition
+from almonium_book_processor.catalog.sync import (
+    CONFLICT,
+    HOLD_REMOVAL,
+    PULL,
+    PUSH,
+    PUSH_REMOVAL,
+    REMOVE_HERE,
+    SYNCED,
+    UNPUBLISHED_THERE,
+    WAIT,
+    Side,
+    decide,
+)
+from tests.catalog.test_promotion import ACCEPTED, AUTH, build_edition, wipe
+
+pytestmark = pytest.mark.django_db
+
+HOLD = timedelta(hours=24)
+NOW = timezone.now()
+
+
+@pytest.fixture(autouse=True)
+def environment(settings, tmp_path, monkeypatch):
+    settings.MEDIA_ROOT = tmp_path / "media"
+    settings.SYNC_PEERS = ["prod"]
+    settings.SYNC_PUSH = False
+    settings.SYNC_MAX_TRANSFERS = 10
+    settings.SYNC_REMOVAL_HOLD_HOURS = 24
+    monkeypatch.setenv("ALMONIUM_BOOKS_PROMOTION_TOKEN", ACCEPTED)
+    monkeypatch.setenv("ALMONIUM_BOOKS_PROMOTION_TARGETS", "prod=https://prod.example.test")
+    monkeypatch.setenv("ALMONIUM_BOOKS_PROMOTION_TOKEN_PROD", "secret")
+    # landing a published edition here tells this environment's Almonium; not in a test
+    monkeypatch.setattr(sync, "queue_publications", lambda slugs: list(slugs))
+
+
+def side(fingerprint, hours_ago=0):
+    return Side(fingerprint, NOW - timedelta(hours=hours_ago))
+
+
+def choose(**given):
+    values = {
+        "ours": None,
+        "theirs": None,
+        "base": "",
+        "removed_here": None,
+        "removed_there": None,
+        "unpublished_there": False,
+        "can_push": False,
+        "now": NOW,
+        "hold": HOLD,
+    }
+    return decide(**{**values, **given})
+
+
+# --- deciding ----------------------------------------------------------------
+
+
+def test_an_edition_only_the_peer_has_is_pulled_and_one_only_here_waits_or_is_pushed():
+    assert choose(theirs=side("a")) == PULL
+    assert choose(ours=side("a")) == WAIT  # a deployed peer pulls it from here
+    assert choose(ours=side("a"), can_push=True) == PUSH  # a laptop nobody can reach pushes
+
+
+def test_against_the_last_agreement_the_side_that_changed_wins_and_both_is_a_conflict():
+    assert choose(ours=side("a"), theirs=side("a"), base="a") == SYNCED
+    assert choose(ours=side("a"), theirs=side("b"), base="a") == PULL
+    assert choose(ours=side("b"), theirs=side("a"), base="a", can_push=True) == PUSH
+    assert choose(ours=side("b"), theirs=side("c"), base="a") == CONFLICT
+
+
+def test_at_a_first_meeting_the_newer_content_wins_and_a_tie_is_for_a_person():
+    assert choose(ours=side("a", 5), theirs=side("b", 1)) == PULL
+    assert choose(ours=side("a", 1), theirs=side("b", 5), can_push=True) == PUSH
+    assert choose(ours=side("a", 1), theirs=side("b", 1)) == CONFLICT
+
+
+def test_a_removal_waits_out_the_hold_counted_from_the_first_removal():
+    young = {"removed_at": (NOW - timedelta(hours=3)).isoformat()}
+    old = {"removed_at": (NOW - timedelta(hours=25)).isoformat()}
+
+    assert choose(ours=side("a"), theirs=None, removed_there=young) == HOLD_REMOVAL
+    assert choose(ours=side("a"), theirs=None, removed_there=old) == REMOVE_HERE
+
+
+def test_a_removal_made_here_reaches_a_peer_only_after_the_hold_and_a_kept_one_comes_back():
+    young = EditionTombstone(removed_at=NOW - timedelta(hours=3), spread=True)
+    old = EditionTombstone(removed_at=NOW - timedelta(hours=25), spread=True)
+    kept = EditionTombstone(removed_at=NOW - timedelta(hours=25), spread=False)
+
+    assert choose(theirs=side("a"), removed_here=young) == HOLD_REMOVAL
+    assert choose(theirs=side("a"), removed_here=old) == WAIT  # the peer pulls the removal
+    assert choose(theirs=side("a"), removed_here=old, can_push=True) == PUSH_REMOVAL
+    # a person kept the copies: the book comes back here
+    assert choose(theirs=side("a"), removed_here=kept) == PULL
+
+
+def test_an_edition_the_peer_keeps_unpublished_is_left_alone():
+    assert choose(ours=side("a"), unpublished_there=True, can_push=True) == UNPUBLISHED_THERE
+
+
+# --- fingerprints ---------------------------------------------------------------
+
+
+def test_a_copy_that_landed_unchanged_fingerprints_as_its_origin_whatever_its_publication():
+    edition = build_edition(slug="travelling-en", status=Edition.Status.PUBLISHED)
+    origin = sync.compute_fingerprint(edition)
+    bundle = export_bundle(edition)
+    wipe(edition)
+
+    import_bundle(bundle, origin="laptop")
+    copy = Edition.objects.get(slug="travelling-en")
+
+    # it lands ready here: the publication is each environment's own
+    assert copy.status == Edition.Status.READY
+    assert sync.compute_fingerprint(copy) == origin
+    copy.status = Edition.Status.PUBLISHED
+    copy.save()
+    assert sync.compute_fingerprint(copy) == origin
+    # a change of the text is a change
+    block = copy.blocks.first()
+    block.text = "Another paragraph."
+    block.save()
+    assert sync.compute_fingerprint(copy) != origin
+
+
+def test_a_fingerprint_is_kept_until_the_edition_changes(django_assert_max_num_queries):
+    edition = build_edition(slug="kept-en", status=Edition.Status.PUBLISHED)
+
+    first = sync.fingerprints([edition], budget_seconds=60)[edition.id]
+    again = sync.fingerprints([edition], budget_seconds=0)[edition.id]
+
+    assert again == first  # known, though no time was given to compute anything
+    Edition.objects.filter(id=edition.id).update(updated_at=timezone.now() + timedelta(minutes=1))
+    edition.refresh_from_db()
+    assert sync.fingerprints([edition], budget_seconds=0)[edition.id] is None
+
+
+def test_the_listing_offers_fingerprints_and_the_removals_that_spread():
+    edition = build_edition(slug="listed-en", status=Edition.Status.PUBLISHED)
+    sync.fingerprints([edition], budget_seconds=60)
+    gone = build_edition(slug="gone-en")
+    purge_edition(gone, reason=RemovalReason.MISTAKE, force=True)
+    kept = build_edition(slug="kept-gone-en")
+    purge_edition(kept, reason=RemovalReason.MISTAKE, force=True)
+    EditionTombstone.objects.filter(edition_slug="kept-gone-en").update(spread=False)
+
+    listing = export_listing()
+
+    assert listing["fingerprints"][str(edition.id)]["fingerprint"]
+    assert [row["slug"] for row in listing["removed"]] == ["gone-en"]
+    assert listing["removed"][0]["removed_on"] == "local"
+
+
+def test_a_book_removed_twice_keeps_one_record_and_its_ledger():
+    edition = build_edition(slug="twice-en")
+    bundle = export_bundle(edition)
+    purge_edition(edition, reason=RemovalReason.MISTAKE, force=True)
+    import_bundle(bundle, origin="prod")  # brought back from a peer
+
+    purge_edition(Edition.objects.get(slug="twice-en"), reason=RemovalReason.MISTAKE, force=True)
+
+    assert EditionTombstone.objects.filter(edition_slug="twice-en").count() == 1
+
+
+# --- a pass -------------------------------------------------------------------
+
+
+class Peer:
+    """Another environment, as the client sees it: a listing, bundles, and what it was sent."""
+
+    def __init__(self):
+        self.editions: dict[str, dict] = {}
+        self.bundles: dict[str, bytes] = {}
+        self.removed: list[dict] = []
+        self.pushed: list[str] = []
+        self.told_removed: list[str] = []
+
+    def hold(self, edition: Edition, *, status="published", fingerprint=None, changed_at=None):
+        self.editions[str(edition.id)] = {
+            "slug": edition.slug,
+            "id": str(edition.id),
+            "status": status,
+            "language": edition.language,
+            "source_edition": edition.source_edition.slug if edition.source_edition else None,
+            "fingerprint": fingerprint or sync.compute_fingerprint(edition),
+            "changed_at": (changed_at or timezone.now()).isoformat(),
+        }
+        self.bundles[edition.slug] = export_bundle(edition)
+
+    def exports(self):
+        listing = export_listing()
+        return {
+            **{key: listing[key] for key in ("bundle_schema_version", "catalog_migration")},
+            "processor_version": listing["processor_version"],
+            "origin": "prod.example.test",
+            "editions": [
+                {key: value for key, value in entry.items() if key not in ("fingerprint",)}
+                | {"changed_at": None, "awaiting_levels": False}
+                for entry in self.editions.values()
+            ],
+            "fingerprints": {
+                edition_id: {"fingerprint": entry["fingerprint"], "changed_at": entry["changed_at"]}
+                for edition_id, entry in self.editions.items()
+            },
+            "removed": self.removed,
+        }
+
+    def pull(self, slug):
+        return self.bundles[slug]
+
+    def capabilities(self, slugs):
+        listing = export_listing()
+        return {key: listing[key] for key in ("bundle_schema_version", "catalog_migration")}
+
+    def push(self, bundle, *, file_name, publish):
+        self.pushed.append(file_name.removesuffix(".zip"))
+        return {"imported": [file_name], "skipped": []}
+
+    def remove(self, removal):
+        self.told_removed.append(removal["slug"])
+        return {"removed": True}
+
+
+@pytest.fixture
+def peer(monkeypatch):
+    the_peer = Peer()
+    monkeypatch.setattr(
+        "almonium_book_processor.catalog.promotion_client.PromotionClient",
+        lambda target: the_peer,
+    )
+    return the_peer
+
+
+def test_a_book_a_reader_opened_on_prod_drips_down_and_is_published_here(peer):
+    opened = build_edition(slug="opened-en", status=Edition.Status.PUBLISHED)
+    peer.hold(opened)
+    wipe(opened)
+
+    run = sync.sync_all(budget_seconds=60)[0]
+
+    assert run.status == SyncRun.Status.DONE, run.note
+    assert run.summary["pulled"] == ["opened-en"]
+    assert run.summary["published"] == ["opened-en"]
+    agreed = SyncPeerEdition.objects.get(peer="prod", slug="opened-en")
+    assert (
+        agreed.base
+        == peer.editions[agreed.edition_id.hex and str(agreed.edition_id)]["fingerprint"]
+    )
+
+    # the next pass finds the two in step and moves nothing
+    Edition.objects.filter(slug="opened-en").update(status=Edition.Status.PUBLISHED)
+    again = sync.sync_all(budget_seconds=60)[0]
+    assert "pulled" not in again.summary
+
+
+def test_only_a_laptop_pushes_and_a_dry_run_moves_nothing(peer, settings):
+    build_edition(slug="made-here-en", status=Edition.Status.PUBLISHED)
+
+    deployed = sync.sync_all(budget_seconds=60)[0]
+    assert deployed.summary["waiting"] == ["made-here-en"] and peer.pushed == []
+
+    settings.SYNC_PUSH = True
+    dry = sync.sync_all(budget_seconds=60, dry_run=True)[0]
+    assert dry.summary["would_push"] == ["made-here-en"] and peer.pushed == []
+
+    sync.sync_all(budget_seconds=60)
+    assert peer.pushed == ["made-here-en"]
+
+
+def test_a_change_on_both_sides_is_flagged_and_nothing_is_overwritten(peer):
+    edition = build_edition(slug="both-en", status=Edition.Status.PUBLISHED)
+    ours = sync.compute_fingerprint(edition)
+    SyncPeerEdition.objects.create(
+        peer="prod", edition_id=edition.id, slug=edition.slug, base="0" * 64
+    )
+    peer.hold(edition, fingerprint="f" * 64)
+
+    run = sync.sync_all(budget_seconds=60)[0]
+
+    assert run.summary["conflicts"] == ["both-en"]
+    assert SyncPeerEdition.objects.get(slug="both-en").state == SyncPeerEdition.State.CONFLICT
+    assert sync.compute_fingerprint(Edition.objects.get(slug="both-en")) == ours
+
+
+def test_a_removal_on_prod_reaches_this_copy_a_day_later(peer, monkeypatch):
+    edition = build_edition(slug="removed-there-en", status=Edition.Status.PUBLISHED)
+    told = []
+    monkeypatch.setattr(
+        "almonium_book_processor.catalog.publication.withdraw_from_almonium",
+        lambda item: told.append(item.slug) or True,
+    )
+    removal = {
+        "edition_id": str(edition.id),
+        "slug": edition.slug,
+        "title": edition.title,
+        "reason": RemovalReason.OWNER_REQUEST,
+        "notes": "Broken text.",
+        "removed_at": (timezone.now() - timedelta(hours=2)).isoformat(),
+        "removed_on": "books.almonium.com",
+    }
+    peer.removed = [removal]
+
+    held = sync.sync_all(budget_seconds=60)[0]
+    assert held.summary["removals_held"] == ["removed-there-en"]
+    assert Edition.objects.filter(slug="removed-there-en").exists()
+
+    removal["removed_at"] = (timezone.now() - timedelta(hours=25)).isoformat()
+    sync.sync_all(budget_seconds=60)
+
+    assert not Edition.objects.filter(slug="removed-there-en").exists()
+    assert told == ["removed-there-en"]  # Almonium here stopped serving it first
+    tombstone = EditionTombstone.objects.get(edition_slug="removed-there-en")
+    assert tombstone.removed_on == "books.almonium.com"
+    assert tombstone.removed_at < timezone.now() - timedelta(hours=24)  # the first removal's time
+
+
+def test_a_laptop_tells_a_peer_of_its_removal_after_the_hold(peer, settings):
+    settings.SYNC_PUSH = True
+    edition = build_edition(slug="removed-here-en", status=Edition.Status.PUBLISHED)
+    peer.hold(edition)
+    purge_edition(edition, reason=RemovalReason.MISTAKE, force=True, withdrawn=True)
+
+    sync.sync_all(budget_seconds=60)
+    assert peer.told_removed == []
+
+    EditionTombstone.objects.update(removed_at=timezone.now() - timedelta(hours=25))
+    sync.sync_all(budget_seconds=60)
+    assert peer.told_removed == ["removed-here-en"]
+
+
+def test_a_removal_received_before_the_hold_is_refused_and_after_it_is_taken(monkeypatch):
+    edition = build_edition(slug="told-en")
+    url = "/api/v1/internal/promotions/removals/"
+    body = {
+        "edition_id": str(edition.id),
+        "slug": edition.slug,
+        "reason": RemovalReason.MISTAKE,
+        "removed_at": (timezone.now() - timedelta(hours=1)).isoformat(),
+        "removed_on": "local",
+    }
+
+    early = APIClient().post(url, body, format="json", **AUTH)
+    assert early.status_code == 200 and early.json()["removed"] is False
+
+    body["removed_at"] = (timezone.now() - timedelta(hours=25)).isoformat()
+    taken = APIClient().post(url, body, format="json", **AUTH)
+    assert taken.json()["removed"] is True
+    assert not Edition.objects.filter(slug="told-en").exists()
+    assert APIClient().post(url, body, format="json").status_code in (401, 403)
+
+
+def test_a_peer_on_another_build_blocks_the_pass_with_the_reason(peer, monkeypatch):
+    real = peer.exports
+    monkeypatch.setattr(peer, "exports", lambda: {**real(), "bundle_schema_version": 999})
+
+    run = sync.sync_all(budget_seconds=60)[0]
+
+    assert run.status == SyncRun.Status.BLOCKED and "schema" in run.note.lower()
+
+
+# --- what a person sees ---------------------------------------------------------
+
+
+@pytest.fixture
+def staff_client():
+    from django.contrib.auth import get_user_model
+    from django.test import Client
+
+    user = get_user_model().objects.create_user("editor", "editor@example.test", "pw")
+    user.is_staff = True
+    user.save(update_fields=["is_staff"])
+    client = Client()
+    client.force_login(user)
+    return client
+
+
+def test_the_top_bar_says_how_the_sync_stands(staff_client, settings):
+    page = staff_client.get("/removed/").content.decode()
+    assert "sync-chip sync-attention" in page and "prod: never" in page  # never ran yet
+
+    SyncRun.objects.create(peer="prod", status=SyncRun.Status.DONE, finished_at=timezone.now())
+    assert "sync-chip sync-ok" in staff_client.get("/removed/").content.decode()
+
+    settings.SYNC_PEERS = []
+    assert "sync-chip" not in staff_client.get("/removed/").content.decode()
+
+
+def test_a_person_settles_a_conflict_from_the_dashboard(staff_client):
+    edition = build_edition(slug="settled-en", status=Edition.Status.PUBLISHED)
+    SyncPeerEdition.objects.create(
+        peer="prod",
+        edition_id=edition.id,
+        slug=edition.slug,
+        base="0" * 64,
+        ours="a" * 64,
+        theirs="b" * 64,
+        state=SyncPeerEdition.State.CONFLICT,
+    )
+    SyncRun.objects.create(
+        peer="prod",
+        status=SyncRun.Status.DONE,
+        finished_at=timezone.now(),
+        summary={"conflicts": ["settled-en"], "pulled": ["x", "y"]},
+    )
+
+    page = staff_client.get("/").content.decode()
+    assert 'id="peer-sync"' in page and "Take prod's" in page and "2 pulled" in page
+
+    staff_client.post(
+        "/sync/", {"action": "keep-theirs", "peer": "prod", "edition_id": str(edition.id)}
+    )
+
+    row = SyncPeerEdition.objects.get(slug="settled-en")
+    # ours is now the agreement, so only theirs differs from it: the next pass pulls theirs
+    assert row.state == SyncPeerEdition.State.SYNCED and row.base == "a" * 64
+
+
+def test_a_held_removal_can_keep_the_other_copies(staff_client):
+    edition = build_edition(slug="regretted-en")
+    tombstone = purge_edition(edition, reason=RemovalReason.MISTAKE, force=True)
+
+    page = staff_client.get("/removed/").content.decode()
+    assert "Reaches the other copies" in page and "Keep the other copies" in page
+    # a person thinks it over before keeping the copies
+    EditionTombstone.objects.filter(id=tombstone.id).update(
+        purged_at=timezone.now() - timedelta(minutes=10)
+    )
+
+    staff_client.post(
+        "/sync/", {"action": "keep-copies", "tombstone_id": str(tombstone.id), "back": "removed"}
+    )
+
+    tombstone.refresh_from_db()
+    assert tombstone.spread is False
+    assert (
+        "The other environments keep their copies."
+        in staff_client.get("/removed/").content.decode()
+    )

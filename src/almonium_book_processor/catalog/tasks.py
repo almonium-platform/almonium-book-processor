@@ -930,6 +930,15 @@ def promote_edition(run_id: str, *, publish: bool = False) -> None:
 
 
 @shared_task
+def sync_peers_now() -> list[str]:
+    """One sync pass over every peer, as the dashboard's button asks (catalog/sync.py)."""
+
+    from almonium_book_processor.catalog.sync import sync_all
+
+    return [f"{run.peer}: {run.status}" for run in sync_all()]
+
+
+@shared_task
 def publish_ready_editions() -> dict:
     """Queue publication for every ready/stale public edition in the background."""
 

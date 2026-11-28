@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -984,12 +985,27 @@ class EditionTombstone(TimestampedModel):
         blank=True,
     )
     purged_at = models.DateTimeField(default=timezone.now)
+    # The removal as the environments that sync see it (catalog/sync.py). ``removed_at`` is
+    # when the first environment removed the book, carried from copy to copy so the hold is
+    # counted once; ``removed_on`` names that environment, blank when it was this one.
+    # ``spread`` false keeps the other copies: the removal stays here and goes no further,
+    # and the book comes back from a peer that still has it.
+    removed_at = models.DateTimeField(default=timezone.now)
+    removed_on = models.CharField(max_length=200, blank=True)
+    spread = models.BooleanField(default=True)
 
     class Meta:
         ordering = ["-purged_at"]
 
     def __str__(self) -> str:
         return f"{self.title} [{self.language}] purged {self.purged_at:%Y-%m-%d}"
+
+    @property
+    def copies_kept(self) -> bool:
+        """A person kept the other environments' copies after the removal (sync.keep_copies);
+        a removal from before the sync never spread and says nothing."""
+
+        return not self.spread and self.updated_at > self.purged_at + timedelta(seconds=5)
 
 
 class ModelConfiguration(TimestampedModel):
@@ -1475,3 +1491,77 @@ class BookPause(TimestampedModel):
 
     def __str__(self) -> str:
         return f"{self.edition_id} paused"
+
+
+class EditionFingerprint(models.Model):
+    """The digest an edition is advertised under to the environments it syncs with.
+
+    It is the fingerprint its promotion bundle would carry (``promotion._fingerprint``), which
+    takes seconds on a long book (Bleak House: ten), so it is kept here with the change it was
+    computed for (``marker``) and computed again only once the edition has changed. A table of
+    its own, because saving it on the edition would move the edition's ``updated_at`` and with
+    it the marker.
+    """
+
+    edition = models.OneToOneField(
+        Edition, related_name="sync_fingerprint", on_delete=models.CASCADE, primary_key=True
+    )
+    fingerprint = models.CharField(max_length=64)
+    marker = models.DateTimeField()
+    # when the content last changed: the marker at which the fingerprint last took a new value
+    changed_at = models.DateTimeField()
+    computed_at = models.DateTimeField(auto_now=True)
+
+
+class SyncPeerEdition(TimestampedModel):
+    """What this environment and one peer last agreed an edition was.
+
+    ``base`` is the fingerprint both held at their last agreement. Against it each side's
+    current fingerprint says who changed the edition since: only the peer (take theirs), only
+    this side (theirs is behind), or both (a conflict, left for a person). No foreign key: the
+    edition may exist on one side only.
+    """
+
+    class State(models.TextChoices):
+        SYNCED = "synced", "In step"
+        CONFLICT = "conflict", "Changed on both sides"
+        HELD = "held", "Waiting"
+        FAILED = "failed", "Failed"
+
+    peer = models.CharField(max_length=40)
+    edition_id = models.UUIDField()
+    slug = models.SlugField(max_length=180)
+    base = models.CharField(max_length=64, blank=True)
+    # each side's fingerprint when a conflict was found, so a person's choice moves ``base``
+    ours = models.CharField(max_length=64, blank=True)
+    theirs = models.CharField(max_length=64, blank=True)
+    state = models.CharField(max_length=12, choices=State.choices, default=State.SYNCED)
+    note = models.TextField(blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["peer", "edition_id"], name="sync_peer_edition_once")
+        ]
+        ordering = ["peer", "slug"]
+
+
+class SyncRun(models.Model):
+    """One pass of this environment over one peer, as the dashboard shows it."""
+
+    class Status(models.TextChoices):
+        RUNNING = "running", "Running"
+        DONE = "done", "Done"
+        BLOCKED = "blocked", "Blocked"
+        FAILED = "failed", "Failed"
+
+    peer = models.CharField(max_length=40)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.RUNNING)
+    started_at = models.DateTimeField(default=timezone.now)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    # counts and the editions behind them: pulled, pushed, removed, held, conflicts, waiting
+    summary = models.JSONField(default=dict, blank=True)
+    note = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-started_at"]
+        indexes = [models.Index(fields=["peer", "-started_at"], name="sync_run_peer_recent")]
