@@ -193,6 +193,7 @@ UNIT
     mkdir -p "$config/systemd/user"
     # every quarter of an hour the laptop pulls what its peers changed and pushes what they
     # lack (SYNC_PEERS, SYNC_PUSH in .env); nothing reaches it, so it starts every exchange
+    # Run in Compose so the pass sees the same source files as the web and worker.
     cat > "$config/systemd/user/almonium-sync.service" <<UNIT
 [Unit]
 Description=Almonium book processor: one sync pass with the other environments
@@ -201,7 +202,7 @@ Description=Almonium book processor: one sync pass with the other environments
 Type=oneshot
 WorkingDirectory=$repo
 Environment=PATH=$PATH
-ExecStart=$repo/plan-manage sync_peers
+ExecStart=$(command -v docker) compose run --rm --no-deps -T web python manage.py sync_peers --skip-checks
 UNIT
     cat > "$config/systemd/user/almonium-sync.timer" <<UNIT
 [Unit]

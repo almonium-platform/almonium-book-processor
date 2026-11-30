@@ -95,8 +95,11 @@ judge's plan is signed in (the laptop), once per work.
 | `SYNC_PUSH` | `true` | `false` | `false` |
 | promotion targets | staging, prod | prod | staging |
 
-The laptop runs the pass on a user timer: `./plan-service install-sync`. Before turning
-`SYNC_PUSH` on, run `./plan-manage sync_peers --dry-run` and read what it would push: every
+The laptop runs the pass on a user timer: `./plan-service install-sync`. The timer runs the
+command in Compose so it can read and write the same book media as the web and worker.
+Before turning `SYNC_PUSH` on, preview the transfers with
+`docker compose run --rm --no-deps -T -e SYNC_PUSH=true web python manage.py sync_peers --dry-run --skip-checks`
+and read what it would push: every
 edition published on the laptop and missing on a peer goes to that peer and is published there.
 
 ## Backups
