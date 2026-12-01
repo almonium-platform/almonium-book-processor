@@ -172,6 +172,15 @@ Level adaptation can run on one of the owner's plans instead of the API: set
   already running finishes and is adopted on Resume, and the time paused
   does not count against a step's timeout. The plan-account pause in the
   meters popover is the other lever: it stops the workers, not the books.
+- **Finish started work only** (`catalog/only_started.py`, the `only_started` field of
+  `FactorySwitch`, the button in the same panel; since 1 December 2026): while it is on,
+  nothing new is begun. The factory starts no book, `queue_production` refuses a production
+  from nothing (by hand, `produce`, the factory, a book a reader opened), and a production
+  under way records a level or language nothing has begun as `not started` instead of
+  starting it; that outcome does not fail the production. What is begun is finished: the
+  step a book is on, and any level or language a production of the source has an outcome,
+  a start counter or an edition for (a failed edition is work started). Held productions
+  are still started again, with what they carry.
 
 - Chapter pilots, floor probes and whole-book adaptations are then sent to the
   `plans` queue. The container worker never takes that queue, because the

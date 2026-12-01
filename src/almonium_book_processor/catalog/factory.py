@@ -36,6 +36,7 @@ from almonium_book_processor.catalog.models import (
     PipelineRun,
     SourceDownload,
 )
+from almonium_book_processor.catalog.only_started import only_started
 from almonium_book_processor.catalog.plan_meters import PlanMeter, plan_meters
 from almonium_book_processor.catalog.promotion import (
     PromotionError,
@@ -76,6 +77,10 @@ def _tick() -> dict[str, Any]:
     busy = under_way() + live_under_way()
     if not switch().running:
         return _result(reported, busy, None, "The factory is paused; nothing new is started.")
+    if only_started():
+        return _result(
+            reported, busy, None, "Only work already started is being finished; no new book."
+        )
     if len(busy) >= settings.FACTORY_MAX_PRODUCTIONS:
         return _result(reported, busy, None, f"{len(busy)} book(s) under way already.")
     if (room := plans_room()) is not None:

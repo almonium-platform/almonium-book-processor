@@ -13,7 +13,8 @@ from almonium_book_processor.catalog.models import (
     QAWarning,
     Work,
 )
-from almonium_book_processor.catalog.production import advance, backed, queue_production
+from almonium_book_processor.catalog.only_started import only_started, set_only_started
+from almonium_book_processor.catalog.production import VERSION, advance, backed, queue_production
 from almonium_book_processor.catalog.publication import RIGHTS_UNCHECKED, RightsVerdict
 
 pytestmark = pytest.mark.django_db
@@ -986,3 +987,100 @@ def test_the_dashboard_counts_the_held_books_and_its_button_starts_them_again(wo
     # the book has a production under way now, so nothing is left to start
     assert held() == []
     assert "held book again" not in client.get(reverse("catalog:dashboard")).content.decode()
+
+
+# Finish only what is started (catalog/only_started.py): nothing new is begun, what is begun is
+# finished.
+
+
+def test_no_production_is_started_from_nothing_but_a_held_one_is_taken_up(world):
+    set_only_started(True, by="owner")
+    assert only_started()
+
+    with pytest.raises(ValueError, match="Only work already started"):
+        queue_production(world.source.id, ["B2"])
+    assert not PipelineRun.objects.filter(processor_version=VERSION).exists()
+
+    # a held production started again carries what it had, so it is not new work
+    run = queue_production(world.source.id, ["B2"], carried={"settled": {}})
+    assert run.summary["levels"] == ["B2"]
+
+
+def test_a_language_nothing_has_begun_is_not_started_and_does_not_fail_the_book(translating):
+    world = translating
+    run = queue_production(world.source.id, [], languages=["uk", "fr"])
+    assert not advance(run.id)  # the Ukrainian translation is begun
+    set_only_started(True, by="owner")
+
+    edition = world.written("uk")
+    advance(run.id)
+    world.reviewed(edition)
+    run = run_to_the_end(run)
+
+    assert world.calls == ["translation uk codex"]
+    assert run.status == "succeeded"
+    assert run.summary["outcomes"]["uk"]["outcome"] == "ready"
+    assert run.summary["outcomes"]["fr"]["outcome"] == "not started"
+    assert not Edition.objects.filter(language="fr").exists()
+
+
+def test_a_language_stopped_part_way_before_is_finished(translating):
+    world = translating
+    # a translation an earlier production began and left failed is work started
+    Edition.objects.create(
+        work=world.source.work,
+        source_edition=world.source,
+        slug="book-fr-old",
+        language="fr",
+        edition_type=Edition.EditionType.MACHINE_TRANSLATION,
+        status=Edition.Status.FAILED,
+    )
+    run = queue_production(world.source.id, [], languages=["fr"])
+    set_only_started(True, by="owner")
+
+    advance(run.id)
+
+    assert world.calls == ["translation fr codex"]
+    run.refresh_from_db()
+    assert "fr" not in run.summary["outcomes"]
+
+
+def test_the_level_below_one_finished_is_not_begun(world):
+    run = queue_production(world.source.id, ["B2", "B1"])
+    advance(run.id)  # the source's analysis and the B2 probe are begun
+    set_only_started(True, by="owner")
+
+    run = run_to_the_end(run)
+
+    assert "probe B1" not in world.calls and "book B1" not in world.calls
+    assert run.summary["outcomes"]["B2"]["outcome"] == "ready"
+    assert run.summary["outcomes"]["B1"]["outcome"] == "not started"
+    assert run.status == "succeeded"
+
+
+def test_finishing_only_the_factory_starts_no_book_and_says_why(settings):
+    from almonium_book_processor.catalog import factory
+
+    settings.FACTORY_ENABLED = True
+    factory.set_running(True)
+    set_only_started(True, by="owner")
+
+    result = factory.tick()
+
+    assert result["started"] is None
+    assert "Only work already started" in result["reason"]
+
+
+def test_finishing_only_is_switched_on_and_off_on_the_dashboard(client, settings):
+    from django.contrib.auth import get_user_model
+    from django.urls import reverse
+
+    client.force_login(get_user_model().objects.create_user("staff", password="x", is_staff=True))
+    client.post(reverse("catalog:factory-switch"), {"action": "only-started"})
+    assert only_started()
+    settings.FACTORY_ENABLED = True
+    page = client.get(reverse("catalog:dashboard")).content.decode()
+    assert "Finishing started work only" in page and "Allow new work" in page
+
+    client.post(reverse("catalog:factory-switch"), {"action": "everything"})
+    assert not only_started()

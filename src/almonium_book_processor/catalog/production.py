@@ -56,6 +56,7 @@ from almonium_book_processor.catalog.models import (
     QAWarning,
     RemovalReason,
 )
+from almonium_book_processor.catalog.only_started import NOT_STARTED, begun, only_started
 
 VERSION = "production-v1"
 TICK_SECONDS = 30
@@ -148,6 +149,11 @@ def queue_production(
         active = source.pipeline_runs.filter(processor_version=VERSION, status__in=ACTIVE).first()
         if active is not None:
             return active
+        if carried is None and only_started():
+            raise ValueError(
+                "Only work already started is being finished (the dashboard's setting); "
+                "no new production is started until it is turned off."
+            )
         run = PipelineRun.objects.create(
             edition=source,
             stage=PipelineRun.Stage.ADAPT,
@@ -398,11 +404,16 @@ def _advance_once(run_id, only: set[str] | None = None) -> tuple[bool, set[str]]
         run.save()
         return True, set()
     moved = set()
+    finishing = only_started()
     for name, track in _tracks(state).items():
         if track["index"] >= len(track["targets"]) or (only is not None and name not in only):
             continue
         target = track["targets"][track["index"]]
         step = track["step"]
+        if finishing and _not_begun(run, state, name, target, step):
+            _apply(state, track, target, step, ("unstarted",))
+            moved.add(name)
+            continue
         try:
             if waiting := _refusal(run, state, target):
                 # the plan's wait is not the step's: its clock starts when the plan answers
@@ -461,6 +472,15 @@ def _apply(state: dict, track: dict, target: str, step: str, move: tuple) -> Non
         state["outcomes"][target] = {"outcome": "ready", "note": move[1]}
         _log(state, target, step, f"READY: {move[1]}")
         following = track["index"] + 1
+    elif kind == "unstarted":
+        # the dashboard's setting: only work already started is finished, and nothing has
+        # begun this one; it is neither made nor a verdict on the book
+        state["outcomes"][target] = {
+            "outcome": NOT_STARTED,
+            "reasons": ["Only work already started is being finished."],
+        }
+        _log(state, target, step, "NOT STARTED: only work already started is being finished.")
+        following = track["index"] + 1
     elif kind == "skip":
         state["outcomes"][target] = {"outcome": "not needed", "note": move[1]}
         _log(state, target, step, f"NOT NEEDED: {move[1]}")
@@ -501,7 +521,7 @@ def _finish(run: PipelineRun, state: dict) -> None:
     unfinished = [
         f"{target} {outcome['outcome']}: {' '.join(outcome.get('reasons', []))}"
         for target, outcome in state["outcomes"].items()
-        if outcome["outcome"] not in ("ready", "not needed", "not reached")
+        if outcome["outcome"] not in ("ready", "not needed", "not reached", NOT_STARTED)
     ]
     # a held book is a verdict, and it is shown where a failed job is: it needs a person
     run.status = PipelineRun.Status.FAILED if unfinished else PipelineRun.Status.SUCCEEDED
@@ -576,6 +596,23 @@ def _may_be_prepared(run: PipelineRun, state: dict) -> bool:
 
 def _first_step(state: dict, target: str) -> str:
     return "probe" if target in state["levels"] else "translate"
+
+
+def _not_begun(run: PipelineRun, state: dict, track: str, target: str, step: str) -> bool:
+    """Whether ``target`` is about to be begun for the first time (``only_started``).
+
+    Only a track at its first step can be: the source's analysis, which serves the levels, is
+    begun once it has been started; the probe and the translation, once any production of the
+    source has started or finished them or made their edition.
+    """
+
+    if step == "source":
+        return "source analysis" not in state["starts"] and not begun(
+            run, state, target, is_level=True
+        )
+    if step != _first_step(state, target):
+        return False
+    return not begun(run, state, target, is_level=track == "levels")
 
 
 def _targets(state: dict) -> list[str]:

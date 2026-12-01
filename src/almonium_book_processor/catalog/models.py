@@ -1421,6 +1421,10 @@ class FactorySwitch(TimestampedModel):
     changed_by = models.CharField(max_length=150, blank=True)
     ticked_at = models.DateTimeField(null=True, blank=True)
     tick_note = models.CharField(max_length=300, blank=True)
+    # Only work already started is finished (catalog/only_started.py): no new book, production,
+    # level or language is begun, whoever asks, while it is on; held work is still taken up.
+    only_started = models.BooleanField(default=False)
+    only_started_by = models.CharField(max_length=150, blank=True)
 
     def __str__(self) -> str:
         return "factory running" if self.running else "factory paused"

@@ -1278,3 +1278,24 @@ for the worker's own writer, whose configuration differs.
 What this leaves: Neon keeps more of the original than Astra does, which reads well and sits
 high for the level, and nothing here shows it reaching B1 where Astra does not. Astra stays
 the writer.
+
+
+## Finish started work only (1 December 2026)
+
+The owner asked to stop all new work and finish what was left part way: 63 productions were
+under way, most with languages held by the three-hour step limit (`STEP_TIMEOUT`) while 132 plan
+jobs queued behind eight worker slots, and several still to begin languages and levels nothing
+had touched. The dashboard's **Finish started work only** (`FactorySwitch.only_started`,
+`catalog/only_started.py`) makes that a setting rather than a one-off edit:
+
+- No new book or production: the factory's tick says so and starts nothing, and
+  `queue_production` raises unless it is given a held production's `carried` state.
+- A production under way does not begin a target nothing has begun; it records
+  `not started` (not a failure) and goes on to the next.
+- Begun means: an outcome other than `not attempted` in any production of the source, a start
+  counter for the target (`probe`, `book`, `levels`, `audit`, `translation`, `review`, or an
+  `error:` counter), a recorded edition, or an edition of the source for that level or language
+  in any status, failed included.
+
+The same day the plan workers went from 4 to 8 jobs each (`PLAN_WORKER_CONCURRENCY=8` in the
+host's worker env files), so that steps stop timing out in the queue.

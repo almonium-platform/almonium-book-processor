@@ -2342,6 +2342,19 @@ def factory_switch_view(request: HttpRequest) -> HttpResponse:
         for row in factory.queue():
             resume_book(row["edition"].id)
         messages.info(request, "Every book under way goes on from where it stood.")
+    elif action in ("only-started", "everything"):
+        from almonium_book_processor.catalog.only_started import set_only_started
+
+        on = action == "only-started"
+        set_only_started(on, by=str(request.user))
+        messages.info(
+            request,
+            "Only work already started is finished: no new book, production, level or language "
+            "is begun; held work is still taken up."
+            if on
+            else "New work may be started again: the factory and the production buttons begin "
+            "new books, and productions begin each level and language they name.",
+        )
     elif action == "start-held":
         started = requeue_held()
         messages.info(
