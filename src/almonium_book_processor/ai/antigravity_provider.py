@@ -42,8 +42,15 @@ START_SECONDS = 5.0
 # The CLI keeps its login in the system keyring and in a file. The keyring locks when its daemon
 # restarts and answers late when it is busy, and either way every call is refused as signed out
 # (20 November, 1 December 2026). Given a session bus it cannot reach, the CLI skips the keyring
-# at once and reads the file. The backend's dictionary scripts start it the same way.
-NO_KEYRING = {"DBUS_SESSION_BUS_ADDRESS": "unix:path=/nonexistent/almonium-no-keyring"}
+# at once and reads the file. The file is its own, in a home of the writers' own: an agy that
+# finds the keyring well again (the owner's terminal, Orca) moves the login back there and deletes
+# the shared file, which signed every writer out (2 December 2026). The backend's dictionary
+# scripts start it in the same home.
+AGY_HOME = Path.home() / ".local" / "share" / "almonium-agy"
+NO_KEYRING = {
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/nonexistent/almonium-no-keyring",
+    "HOME": str(AGY_HOME),
+}
 
 
 def one_start_at_a_time(command: list[str], *, timeout: float | None = None, **kwargs: Any):

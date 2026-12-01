@@ -208,10 +208,17 @@ def test_the_cli_never_waits_on_the_keyring(tmp_path, monkeypatch):
     monkeypatch.setattr(antigravity_provider, "START_SECONDS", 0.1)
     monkeypatch.setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/run/user/1000/bus")
     said = antigravity_provider.one_start_at_a_time(
-        [sys.executable, "-c", "import os; print(os.environ['DBUS_SESSION_BUS_ADDRESS'])"],
+        [
+            sys.executable,
+            "-c",
+            "import os; print(os.environ['DBUS_SESSION_BUS_ADDRESS'], os.environ['HOME'])",
+        ],
         capture_output=True,
         text=True,
         timeout=20,
         env={"PATH": "/usr/bin", "KEPT": "yes"},
     )
-    assert said.stdout.strip() == antigravity_provider.NO_KEYRING["DBUS_SESSION_BUS_ADDRESS"]
+    assert said.stdout.split() == [
+        antigravity_provider.NO_KEYRING["DBUS_SESSION_BUS_ADDRESS"],
+        str(antigravity_provider.AGY_HOME),
+    ]
