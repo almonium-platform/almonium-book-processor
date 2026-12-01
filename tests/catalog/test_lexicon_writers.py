@@ -381,6 +381,9 @@ def test_a_writer_on_googles_plan_runs_the_seat_writer_for_the_dictionary(host):
     assert "--out review-writer-agy-carbon-medium-healthy --for-dictionary" in env
     writer.model, writer.effort = "claude-opus-5-5", "high"
     assert lexicon_writers.gemini_folder(writer) == "review-writer-agy-opus-high-healthy"
+    writer.model, writer.effort = "gemini-4-neon", "medium"
+    assert lexicon_writers.gemini_folder(writer) == "review-writer-agy-neon-medium-healthy"
+    assert "--seat agy:gemini-4-neon:medium" in lexicon_writers.env_text(writer)
 
 
 def test_a_writer_on_googles_plan_stops_while_that_plan_is_paused(host):

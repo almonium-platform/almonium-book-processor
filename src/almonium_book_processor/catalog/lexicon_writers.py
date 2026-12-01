@@ -33,7 +33,8 @@ MODELS = ("claude-opus-5-5", "claude-fable-5-2")
 # Google's plan has one login a machine (ai/antigravity_provider.ACCOUNT) and serves, beside
 # its own models, Claude Opus on a meter apart. Its writer is the backend's seat_writer.py.
 GEMINI_ACCOUNT = "antigravity-cli"
-GEMINI_MODELS = ("gemini-4-carbon", "claude-opus-5-5")
+# Neon at medium was read blind as Opus's equal (2 December 2026), on a third of Carbon's thinking
+GEMINI_MODELS = ("gemini-4-neon", "gemini-4-carbon", "claude-opus-5-5")
 EFFORTS = ("low", "medium", "high")
 MAX_WORKERS = 6
 SERVICE = "almonium-lexicon-writer"
