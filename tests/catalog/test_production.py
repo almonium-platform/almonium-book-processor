@@ -675,6 +675,24 @@ def test_a_language_is_translated_read_by_two_editors_corrected_and_signed_off(t
     assert [f.id for f in world.findings] == [2]
 
 
+def test_a_production_started_again_writes_in_the_corrections_of_a_later_reading(translating):
+    """A held production carried ``settled`` for the language; the editors then read the text
+    again. Their agreed corrections are written in, not taken for ones already settled."""
+
+    world = translating
+    world.findings = [finding(1, backed_by_both=True)]
+    run = queue_production(world.source.id, [], languages=["uk"], carried={"settled": {"uk": 1}})
+    advance(run.id)
+    edition = world.written("uk")
+    advance(run.id)
+    world.reviewed(edition)
+
+    run = run_to_the_end(run)
+
+    assert "apply 1 carry=False by=None" in world.calls
+    assert run.status == "succeeded" and run.summary["outcomes"]["uk"]["outcome"] == "ready"
+
+
 def test_a_serious_finding_both_editors_stand_behind_that_cannot_be_placed_holds_it(translating):
     world = translating
     world.findings = [finding(1, backed_by_both=True, can_apply=False)]

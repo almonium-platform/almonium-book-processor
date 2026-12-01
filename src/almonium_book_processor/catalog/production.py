@@ -1315,10 +1315,23 @@ def _corrections(run: PipelineRun, state: dict, language: str) -> tuple:
 
     from almonium_book_processor.catalog.fidelity_audit import SEVERITIES, open_findings
     from almonium_book_processor.catalog.services import apply_fidelity_findings
+    from almonium_book_processor.catalog.translation_review import REVIEW_VERSION
 
     edition = _edition(state, language)
-    if not state["settled"].get(language):
-        state["settled"][language] = 1
+    # what was settled is one review's findings, named by that review: a held production
+    # started again carries the mark, and a later reading (the text changed, so the editors
+    # read it again) has findings of its own to write in. A bare 1 is the older mark, which
+    # named no review and kept a new reading's corrections from ever being written in.
+    review = (
+        edition.pipeline_runs.filter(
+            processor_version=REVIEW_VERSION, status=PipelineRun.Status.SUCCEEDED
+        )
+        .order_by("-created_at")
+        .first()
+    )
+    mark = str(review.id) if review is not None else "no review"
+    if state["settled"].get(language) != mark:
+        state["settled"][language] = mark
         ready = [
             finding.id
             for finding in open_findings(edition)
