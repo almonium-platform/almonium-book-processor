@@ -246,7 +246,11 @@ Level adaptation can run on one of the owner's plans instead of the API: set
   (`PRODUCTION_TRANSLATION_TIER`; on the Codex plan the model named by
   `CODEX_TRANSLATION_MODEL`), read by the two editors, corrected where both
   stand behind a correction, and signed off unless a serious finding they
-  agree on could not be placed in the text. A language that already has a
+  agree on could not be placed in the text. Since 1 December 2026 such a
+  finding first has its paragraph rewritten for its meaning
+  (`adaptation_wording.repair_translation_chapter`, once per paragraph, kept
+  in the production's `repaired` across restarts) and read again by the
+  editors; only what they still both stand behind holds it. A language that already has a
   translation in the same register is reviewed, not translated again. How
   many chapters each step takes at once is `ADAPTATION_WRITE_WORKERS`,
   `DIFFICULTY_JUDGE_WORKERS`, `FIDELITY_AUDIT_WORKERS` and

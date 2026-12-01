@@ -1704,3 +1704,29 @@ def test_a_level_a_production_dropped_stays_not_reached_on_the_ladder(source):
     assert rows[0]["note"] == "Chapter(s) 1, 3 still read above B2 after the rewrites."
     assert rows[1]["state"] == "untried" and not rows[1]["can_probe"]
     assert reached_levels(source.work) == []
+
+
+def test_a_translated_paragraph_both_editors_fault_is_rewritten_for_its_meaning(adaptation):
+    from types import SimpleNamespace
+
+    from almonium_book_processor.catalog.adaptation_wording import repair_translation_chapter
+
+    chapter = adaptation.chapters.get(sequence=1)
+    fixer = SpotFixer("Before dawn, he had already gone.")
+    stuck = SimpleNamespace(
+        stable_block_id="c1.b1",
+        evidence={"adapted_quote": "he left"},
+        message="The original says he had already gone.",
+    )
+
+    outcome = repair_translation_chapter(adaptation, chapter, [stuck], provider=fixer)
+
+    assert outcome["changed"] == 1
+    asked = fixer.asked[0]
+    # a translator's correction, in the translation's language, not an adapter's for a level
+    assert "translation of a literary" in asked["instructions"]
+    assert "into English" in asked["instructions"] and "CEFR" not in asked["instructions"]
+    assert asked["paragraphs"][0]["notes"] == ["“he left”: The original says he had already gone."]
+    assert adaptation.blocks.get(block_id="c1.b1").text == "Before dawn, he had already gone."
+    revision = adaptation.blocks.get(block_id="c1.b1").revisions.latest("created_at")
+    assert "both editors" in revision.notes

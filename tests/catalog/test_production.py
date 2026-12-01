@@ -693,6 +693,52 @@ def test_a_production_started_again_writes_in_the_corrections_of_a_later_reading
     assert run.status == "succeeded" and run.summary["outcomes"]["uk"]["outcome"] == "ready"
 
 
+def _unplaceable_translation_finding(world, monkeypatch, *, fixes):
+    """A serious agreed finding with no replacement on the Ukrainian translation's chapter 1;
+    the rewrite either puts it right (the editors raise nothing more) or does not."""
+
+    def repair(edition, chapter, findings):
+        world.calls.append(f"rewrite {chapter.sequence} {[f.id for f in findings]}")
+        if fixes:
+            world.findings = []
+        return {"changed": 1, "skipped": []}
+
+    monkeypatch.setattr(f"{CATALOG}.adaptation_wording.repair_translation_chapter", repair)
+    run = queue_production(world.source.id, [], languages=["uk"])
+    advance(run.id)
+    edition = world.written("uk")
+    chapter = edition.chapters.get(sequence=1)
+    world.findings = [
+        finding(
+            7, backed_by_both=True, can_apply=False, block=SimpleNamespace(chapter_id=chapter.id)
+        )
+    ]
+    advance(run.id)
+    world.reviewed(edition)
+    return run
+
+
+def test_a_finding_no_replacement_can_place_has_its_translated_paragraph_rewritten(
+    translating, monkeypatch
+):
+    world = translating
+    run = run_to_the_end(_unplaceable_translation_finding(world, monkeypatch, fixes=True))
+
+    assert world.calls.count("rewrite 1 [7]") == 1
+    assert run.status == "succeeded" and run.summary["outcomes"]["uk"]["outcome"] == "ready"
+    assert run.summary["repaired"]["uk"] == ["c1.p7"]
+
+
+def test_a_paragraph_is_rewritten_once_and_what_is_still_agreed_holds_it(translating, monkeypatch):
+    world = translating
+    run = run_to_the_end(_unplaceable_translation_finding(world, monkeypatch, fixes=False))
+
+    # rewritten once, read again, and the finding still stands: held, not rewritten for ever
+    assert world.calls.count("rewrite 1 [7]") == 1
+    assert run.status == "failed"
+    assert "could not be corrected" in run.error
+
+
 def test_a_serious_finding_both_editors_stand_behind_that_cannot_be_placed_holds_it(translating):
     world = translating
     world.findings = [finding(1, backed_by_both=True, can_apply=False)]

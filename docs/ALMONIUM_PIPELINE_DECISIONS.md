@@ -1299,3 +1299,24 @@ had touched. The dashboard's **Finish started work only** (`FactorySwitch.only_s
 
 The same day the plan workers went from 4 to 8 jobs each (`PLAN_WORKER_CONCURRENCY=8` in the
 host's worker env files), so that steps stop timing out in the queue.
+
+
+## Translation corrections: one review's mark, and a paragraph rewrite (1 December 2026)
+
+Of 56 languages held in two hours with "serious finding(s) both editors stand behind could not
+be corrected by replacing the words they quote", 54 had never had a correction written in. The
+corrections step wrote in the agreed corrections once per language and marked it
+`settled[language] = 1`; `queue_production` carries `settled` into a held production started
+again, and the editors then read the changed text again, so the new reading's findings met the
+old mark and held the language untried. 476 of the 501 findings left were placeable, with a
+replacement. The spend guard found nothing paid twice: the reviews' windows are reused by
+content, so the held languages lose only time.
+
+- The mark is now the id of the review whose findings were written in; a later reading is
+  written in on its own. The bare `1` of older productions names no review and no longer
+  blocks anything.
+- A serious agreed finding no replacement can place has its translated paragraph rewritten for
+  its meaning (`repair_translation_chapter`, the adapter's seat with a translator's prompt; the
+  length check is against the current translation, not the original in another language), once
+  per paragraph, and the production goes back to the editors. What they still both stand behind
+  after that holds the language, as before.

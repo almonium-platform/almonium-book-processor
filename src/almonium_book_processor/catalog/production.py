@@ -9,8 +9,9 @@ does not is held with the reasons, and the levels below it are not attempted.
 
 The languages asked for do not depend on the levels and are made beside them, on a track of
 their own that moves on every tick the levels' track does: each is translated, read by the
-two editors, corrected where both stand behind a correction, and signed off unless a serious
-finding they agree on could not be corrected.
+two editors, corrected where both stand behind a correction, its paragraph rewritten once
+where no replacement could correct a serious finding both stand behind (and read again), and
+signed off unless such a finding is still left.
 
 Nothing here decides quality. Each step asks the same gate a person's click would have met,
 and the production only knows what to start next, how long to wait, and when to stop trying:
@@ -1309,8 +1310,9 @@ def _corrections(run: PipelineRun, state: dict, language: str) -> tuple:
     """Write in what both editors stand behind, then say whether anything serious is left.
 
     The editors report only serious findings, so what is left open and backed by both is a
-    defect nobody could correct by replacing its span: that holds the translation. A finding
-    one editor raised and the other refused is left for a person and holds nothing.
+    defect nobody could correct by replacing its span: its paragraph is rewritten for its
+    meaning once and read again, and what is still left holds the translation. A finding one
+    editor raised and the other refused is left for a person and holds nothing.
     """
 
     from almonium_book_processor.catalog.fidelity_audit import SEVERITIES, open_findings
@@ -1351,6 +1353,33 @@ def _corrections(run: PipelineRun, state: dict, language: str) -> tuple:
         for finding in open_findings(edition)
         if finding.code == "fidelity_material" and backed(finding.evidence)
     ]
+    # what no replacement could put right has its paragraph rewritten for its meaning, once per
+    # paragraph (carried across restarts), and the editors read it again; what they still both
+    # stand behind after that holds the translation
+    repaired = state.setdefault("repaired", {}).setdefault(language, [])
+    stuck = [
+        finding
+        for finding in left
+        if getattr(finding.block, "chapter_id", None) and finding.stable_block_id not in repaired
+    ]
+    if stuck:
+        from almonium_book_processor.catalog.adaptation_wording import repair_translation_chapter
+
+        by_chapter: dict = {}
+        for finding in stuck:
+            by_chapter.setdefault(finding.block.chapter_id, []).append(finding)
+        changed = 0
+        for chapter_id, chapter_findings in by_chapter.items():
+            chapter = edition.chapters.get(pk=chapter_id)
+            changed += repair_translation_chapter(edition, chapter, chapter_findings)["changed"]
+            repaired.extend(sorted({finding.stable_block_id for finding in chapter_findings}))
+        if changed:
+            return (
+                "goto",
+                "review",
+                f"{changed} paragraph(s) rewritten for their meaning, as both editors asked; "
+                "the editors read them again.",
+            )
     if left:
         raise Held(
             f"{len(left)} serious finding(s) both editors stand behind could not be corrected "
