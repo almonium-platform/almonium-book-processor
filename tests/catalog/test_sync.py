@@ -9,6 +9,7 @@ from rest_framework.test import APIClient
 from almonium_book_processor.catalog import sync
 from almonium_book_processor.catalog.models import (
     Edition,
+    EditionFingerprint,
     EditionTombstone,
     RemovalReason,
     SyncPeerEdition,
@@ -291,6 +292,22 @@ def test_only_a_laptop_pushes_and_a_dry_run_moves_nothing(peer, settings):
 
     sync.sync_all(budget_seconds=60)
     assert peer.pushed == ["made-here-en"]
+
+
+def test_an_environment_without_peers_still_fingerprints_its_library(settings):
+    """The deployed environments have no peers since 1 December 2026; the laptop reads their
+    fingerprints from the listing, so their loop must keep computing them."""
+
+    from django.core.management import call_command
+
+    settings.SYNC_PEERS = []
+    edition = build_edition(slug="pushed-here-en", status=Edition.Status.PUBLISHED)
+    EditionFingerprint.objects.all().delete()
+
+    call_command("sync_peers", "--budget", "60")
+
+    assert EditionFingerprint.objects.filter(edition=edition).exists()
+    assert sync.listing_extras([edition])["fingerprints"][str(edition.id)] is not None
 
 
 def test_a_change_on_both_sides_is_flagged_and_nothing_is_overwritten(peer):

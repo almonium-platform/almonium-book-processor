@@ -57,7 +57,8 @@ what they changed and pushes what they lack (`SYNC_PUSH=true`). Each deployed sl
 Since 1 December 2026 staging and production have no peers (`sync_peers: []` in almonium-infra's
 `ansible/vars/apps/books/vars.yaml`): every book is made on the laptop, and their pulling from
 each other carried the laptop's own earlier versions between them, which the laptop then saw as
-changed on both sides. Their `sync` service only publishes what is ready there. A book a reader
+changed on both sides. Their `sync` service publishes what is ready there and keeps the
+fingerprints current, which the laptop reads from their listing. A book a reader
 opens on production reaches the laptop on the laptop's next pass while it is on, and staging
 from the laptop.
 

@@ -10,7 +10,7 @@ import time
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
-from almonium_book_processor.catalog.sync import sync_all, sync_with
+from almonium_book_processor.catalog.sync import fingerprints, library, sync_all, sync_with
 
 
 class Command(BaseCommand):
@@ -49,6 +49,10 @@ class Command(BaseCommand):
 
                 published = publish_ready_automatically()
                 self.stdout.write(f"Published {len(published)} ready edition(s) here.")
+            # an environment without peers is still one: the laptop reads its fingerprints
+            # from the listing, which offers only those already computed. Without this the
+            # books pushed here were never fingerprinted and the laptop waited on them for ever.
+            fingerprints(library(), budget_seconds=options["budget"])
             return
         if options["peer"]:
             runs = [sync_with(options["peer"], dry_run=options["dry_run"])]
