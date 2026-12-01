@@ -222,3 +222,16 @@ def test_the_cli_never_waits_on_the_keyring(tmp_path, monkeypatch):
         antigravity_provider.NO_KEYRING["DBUS_SESSION_BUS_ADDRESS"],
         str(antigravity_provider.AGY_HOME),
     ]
+
+
+def test_the_cli_cannot_open_a_browser_to_sign_in(tmp_path, monkeypatch):
+    """Signed out, the CLI opened a tab a call and waited for a pasted code; it is ended instead."""
+    import subprocess
+
+    monkeypatch.setattr(antigravity_provider, "NO_BROWSER", tmp_path / "bin")
+    env = antigravity_provider.agy_env({"PATH": "/usr/bin:/bin"})
+    assert env["PATH"].split(":")[0] == str(tmp_path / "bin")
+    waiting = subprocess.Popen(
+        ["sh", "-c", "xdg-open https://accounts.google.com/o/oauth2/auth; sleep 30"], env=env
+    )
+    assert waiting.wait(timeout=10) != 0

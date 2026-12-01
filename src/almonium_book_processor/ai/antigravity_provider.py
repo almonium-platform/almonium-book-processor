@@ -51,6 +51,27 @@ NO_KEYRING = {
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/nonexistent/almonium-no-keyring",
     "HOME": str(AGY_HOME),
 }
+# Without a login the CLI opens a browser tab to sign in and waits for a code pasted back, which
+# nothing here can paste: one tab a call, and every call stuck (2 December 2026). It opens the tab
+# with xdg-open from PATH, so the CLI's PATH starts with one that opens nothing and ends it.
+NO_BROWSER = AGY_HOME / "bin"
+NO_BROWSER_SCRIPT = (
+    "#!/bin/sh\n# almonium: the writers' agy may not open a browser to sign in\n"
+    'kill "$PPID" 2>/dev/null\nexit 1\n'
+)
+
+
+def agy_env(base: dict[str, str] | None = None) -> dict[str, str]:
+    """The environment the CLI starts in: no keyring, a home of its own, no browser."""
+
+    opener = NO_BROWSER / "xdg-open"
+    if not opener.is_file() or opener.read_text() != NO_BROWSER_SCRIPT:
+        NO_BROWSER.mkdir(parents=True, exist_ok=True)
+        opener.write_text(NO_BROWSER_SCRIPT)
+        opener.chmod(0o755)
+    env = {**(base or os.environ), **NO_KEYRING}
+    env["PATH"] = f"{NO_BROWSER}{os.pathsep}{env.get('PATH', '')}"
+    return env
 
 
 def one_start_at_a_time(command: list[str], *, timeout: float | None = None, **kwargs: Any):
@@ -59,7 +80,7 @@ def one_start_at_a_time(command: list[str], *, timeout: float | None = None, **k
     import fcntl
 
     kwargs.pop("capture_output", None)
-    kwargs["env"] = {**(kwargs.get("env") or os.environ), **NO_KEYRING}
+    kwargs["env"] = agy_env(kwargs.get("env"))
     with open(START_LOCK, "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         process = subprocess.Popen(
