@@ -198,3 +198,20 @@ def test_calls_start_one_at_a_time_so_the_keyring_is_never_asked_twice_at_once(
     assert [result.stdout.strip() for result in results] == ["done"] * 3
     # only the start waits its turn: the three ran side by side, not one after another
     assert time.time() - began < 2.8
+
+
+def test_the_cli_never_waits_on_the_keyring(tmp_path, monkeypatch):
+    """A locked or slow keyring signed the plan out; the CLI gets a bus it cannot reach."""
+    import sys
+
+    monkeypatch.setattr(antigravity_provider, "START_LOCK", tmp_path / "start.lock")
+    monkeypatch.setattr(antigravity_provider, "START_SECONDS", 0.1)
+    monkeypatch.setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/run/user/1000/bus")
+    said = antigravity_provider.one_start_at_a_time(
+        [sys.executable, "-c", "import os; print(os.environ['DBUS_SESSION_BUS_ADDRESS'])"],
+        capture_output=True,
+        text=True,
+        timeout=20,
+        env={"PATH": "/usr/bin", "KEPT": "yes"},
+    )
+    assert said.stdout.strip() == antigravity_provider.NO_KEYRING["DBUS_SESSION_BUS_ADDRESS"]

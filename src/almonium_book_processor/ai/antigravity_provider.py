@@ -39,6 +39,11 @@ _SIGNED_OUT = re.compile(r"authentication (?:required|failed)|not logged in", re
 # the machine: the backend's dictionary scripts hold the same file for their own calls.
 START_LOCK = Path(tempfile.gettempdir()) / "almonium-antigravity-start.lock"
 START_SECONDS = 5.0
+# The CLI keeps its login in the system keyring and in a file. The keyring locks when its daemon
+# restarts and answers late when it is busy, and either way every call is refused as signed out
+# (20 November, 1 December 2026). Given a session bus it cannot reach, the CLI skips the keyring
+# at once and reads the file. The backend's dictionary scripts start it the same way.
+NO_KEYRING = {"DBUS_SESSION_BUS_ADDRESS": "unix:path=/nonexistent/almonium-no-keyring"}
 
 
 def one_start_at_a_time(command: list[str], *, timeout: float | None = None, **kwargs: Any):
@@ -47,6 +52,7 @@ def one_start_at_a_time(command: list[str], *, timeout: float | None = None, **k
     import fcntl
 
     kwargs.pop("capture_output", None)
+    kwargs["env"] = {**(kwargs.get("env") or os.environ), **NO_KEYRING}
     with open(START_LOCK, "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         process = subprocess.Popen(
