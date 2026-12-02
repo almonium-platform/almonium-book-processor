@@ -229,8 +229,12 @@ def test_modals_own_bill_is_the_spend_every_environment_shares(monkeypatch, sett
     def report(*, start, resolution, end=None):
         asked.append((start, end, resolution))
         if resolution == "d":  # whole days only: Modal leaves out the day under way
-            assert end == today
-            return [types.SimpleNamespace(interval_start=yesterday, cost="0.40")]
+            # past BILLING_EPOCH + 30 days the days come in several 30-day windows, and only
+            # the last ends today (the test failed every day from 2 December 2026)
+            assert end <= today
+            if start <= yesterday < end:
+                return [types.SimpleNamespace(interval_start=yesterday, cost="0.40")]
+            return []
         assert resolution == "h" and start == today and end is None
         return [
             types.SimpleNamespace(interval_start=today.replace(hour=9), cost="0.25"),
