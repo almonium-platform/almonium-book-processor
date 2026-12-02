@@ -44,6 +44,8 @@ again only after the edition changes.
 | has it | removed it a day ago or more | withdraws it from Almonium here, then purges it |
 
 A derived edition waits until its source is settled, because its bundle carries the source.
+A book whose production is still running here, or whose source's is, is held back
+(`in_production`) and pushed once the production ends: it changes every few minutes until then.
 A pass moves at most `SYNC_MAX_TRANSFERS` editions per peer (10), so a first meeting is spread
 over several passes. A peer on a different bundle schema or catalog migration blocks the pass
 with the reason, as promotion does.

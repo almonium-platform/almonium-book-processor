@@ -310,6 +310,33 @@ def test_an_environment_without_peers_still_fingerprints_its_library(settings):
     assert sync.listing_extras([edition])["fingerprints"][str(edition.id)] is not None
 
 
+def test_a_book_still_in_production_here_is_pushed_once_its_production_ends(peer, settings):
+    """A production changes its book every few minutes: pushed mid-way, the same books went
+    again on every pass and took every transfer (1 December 2026)."""
+
+    from almonium_book_processor.catalog.models import PipelineRun
+    from almonium_book_processor.catalog.production import VERSION
+
+    settings.SYNC_PUSH = True
+    book = build_edition(slug="being-made-en", status=Edition.Status.PUBLISHED)
+    run = PipelineRun.objects.create(
+        edition=book,
+        stage=PipelineRun.Stage.ADAPT,
+        processor_version=VERSION,
+        status=PipelineRun.Status.RUNNING,
+        input_hash="",
+        idempotency_key="being-made:production",
+    )
+
+    held = sync.sync_all(budget_seconds=60)[0]
+    assert held.summary["in_production"] == ["being-made-en"] and peer.pushed == []
+
+    run.status = PipelineRun.Status.SUCCEEDED
+    run.save()
+    sync.sync_all(budget_seconds=60)
+    assert peer.pushed == ["being-made-en"]
+
+
 def test_a_change_on_both_sides_is_flagged_and_nothing_is_overwritten(peer):
     edition = build_edition(slug="both-en", status=Edition.Status.PUBLISHED)
     ours = sync.compute_fingerprint(edition)

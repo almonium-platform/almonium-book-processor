@@ -38,6 +38,7 @@ from almonium_book_processor.catalog.models import (
     Edition,
     EditionFingerprint,
     EditionTombstone,
+    PipelineRun,
     SyncPeerEdition,
     SyncRun,
     Work,
@@ -446,6 +447,11 @@ def _act(
         if known:
             _agree(current.peer, edition_id, slug, known["fingerprint"])
         return
+    if action == PUSH and _in_production(edition_id):
+        # its production changes it every few minutes: pushing it now is sent again on every
+        # pass and takes the transfers the settled books are waiting for (1 December 2026)
+        current.note("in_production", slug)
+        return
     if action in (PULL, PUSH, REMOVE_HERE, PUSH_REMOVAL):
         if current.transfers >= settings.SYNC_MAX_TRANSFERS:
             current.note("later", slug)
@@ -485,6 +491,21 @@ def _act(
     except PromotionError as error:
         _mark(current.peer, edition_id, slug, SyncPeerEdition.State.FAILED, str(error))
         current.note("failed", slug)
+
+
+def _in_production(edition_id) -> bool:
+    """Whether a production is under way for this edition or for the source it came from."""
+
+    from almonium_book_processor.catalog.production import ACTIVE, VERSION
+
+    source_id = (
+        Edition.objects.filter(id=edition_id).values_list("source_edition_id", flat=True).first()
+    )
+    return PipelineRun.objects.filter(
+        processor_version=VERSION,
+        status__in=ACTIVE,
+        edition_id__in=[edition_id, *([source_id] if source_id else [])],
+    ).exists()
 
 
 def _agree(peer: str, edition_id: str, slug: str, fingerprint: str) -> None:
@@ -648,6 +669,7 @@ SUMMARY_WORDS = [
     ("waiting", "waiting for the peer to pull"),
     ("later", "left for the next pass"),
     ("not_fingerprinted", "not fingerprinted yet"),
+    ("in_production", "held back while in production here"),
     ("unpublished_there", "unpublished there"),
     ("removals_waiting_for_derived", "removals waiting for derived editions"),
     ("would_pull", "would pull"),
