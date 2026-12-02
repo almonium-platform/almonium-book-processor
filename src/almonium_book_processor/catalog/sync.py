@@ -225,9 +225,45 @@ def decide(
     can_push: bool,
     now: datetime,
     hold: timedelta,
+    source: bool = False,
 ) -> str:
-    """What to do with one edition between here and one peer. Pure, so it can be read."""
+    """What to do with one edition between here and one peer. Pure, so it can be read.
 
+    On the side that is the source (``SYNC_SOURCE``: the laptop, where every book is made) a
+    peer's copy never replaces or removes an edition this side has: that waits instead. A book
+    only the peer has is still pulled, so a lost laptop can be filled again from production.
+    """
+
+    action = _decide(
+        ours=ours,
+        theirs=theirs,
+        base=base,
+        removed_here=removed_here,
+        removed_there=removed_there,
+        unpublished_there=unpublished_there,
+        can_push=can_push,
+        now=now,
+        hold=hold,
+    )
+    if source and ours is not None and action in (PULL, REMOVE_HERE, HOLD_REMOVAL):
+        # 2 December 2026: a stale change marker and peers that fingerprint the same content
+        # differently made the laptop pull older copies over 52 of its own books overnight
+        return WAIT
+    return action
+
+
+def _decide(
+    *,
+    ours: Side | None,
+    theirs: Side | None,
+    base: str,
+    removed_here: EditionTombstone | None,
+    removed_there: dict | None,
+    unpublished_there: bool,
+    can_push: bool,
+    now: datetime,
+    hold: timedelta,
+) -> str:
     if removed_there is not None and ours is not None:
         removed_at = parse_datetime(removed_there["removed_at"])
         return REMOVE_HERE if removed_at + hold <= now else HOLD_REMOVAL
@@ -377,7 +413,8 @@ def _compare_and_act(current: Pass, client, listing: dict) -> None:
     actions: dict[str, str] = {}
     for edition_id in _sources_first(ids, ours_editions, entries):
         if edition_id in kept_back:
-            actions[edition_id] = REMOVE_HERE if edition_id in removed_there else SYNCED
+            removing = edition_id in removed_there and not settings.SYNC_SOURCE
+            actions[edition_id] = REMOVE_HERE if removing else SYNCED
             if edition_id not in removed_there:
                 continue
         if edition_id in ours_editions:
@@ -397,6 +434,7 @@ def _compare_and_act(current: Pass, client, listing: dict) -> None:
             can_push=can_push,
             now=now,
             hold=hold,
+            source=settings.SYNC_SOURCE,
         )
         source = _source_id(edition_id, ours_editions, entries)
         if action in (PULL, PUSH) and source in actions and actions[source] not in (SYNCED, action):

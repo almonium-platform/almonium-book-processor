@@ -461,6 +461,9 @@ FACTORY_LEVELS = [
 # and its peers pull from it.
 SYNC_PEERS = [name.strip() for name in os.getenv("SYNC_PEERS", "").split(",") if name.strip()]
 SYNC_PUSH = env_bool("SYNC_PUSH", False)
+# the side every book is made on (the laptop): a peer's copy never replaces or removes an
+# edition here, so an older copy cannot come back over a newer one (docs/SYNC.md)
+SYNC_SOURCE = env_bool("SYNC_SOURCE", False)
 # editions carried per peer per pass, so a first meeting is spread over several passes
 SYNC_MAX_TRANSFERS = int(os.getenv("SYNC_MAX_TRANSFERS", "10"))
 # how long a removal waits before it reaches the other environments' copies

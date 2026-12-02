@@ -94,12 +94,24 @@ button.
 A pass calls no model: a bundle is data. Publishing a pulled book asks for its cover where the
 judge's plan is signed in (the laptop), once per work.
 
+### The laptop is the source
+
+On 2 December 2026 the laptop pulled older copies from staging and production over 52 of its own
+books overnight. Two faults met: a change marker that missed some local changes (fixed in
+`3bc1d0b`), so the laptop thought its copy unchanged since the last agreement, and peers that
+fingerprint the same content differently, so a pushed copy looked changed there. "Unchanged here,
+changed there" is a pull. With `SYNC_SOURCE=true` a peer's copy never replaces or removes an
+edition the laptop has: those wait. What only the laptop changed is still pushed, and a book only
+a peer has is still pulled, so a lost laptop can be filled again from production. Set it on the
+laptop only; on staging and production it stays off.
+
 ## Configuration
 
 | Setting | Laptop | Staging | Production |
 |---|---|---|---|
 | `SYNC_PEERS` | `staging,prod` | `prod` | `staging` |
 | `SYNC_PUSH` | `true` | `false` | `false` |
+| `SYNC_SOURCE` | `true` | `false` | `false` |
 | promotion targets | staging, prod | prod | staging |
 
 The laptop runs the pass on a user timer: `./plan-service install-sync`. The timer runs the

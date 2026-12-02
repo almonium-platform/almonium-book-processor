@@ -101,6 +101,21 @@ def test_at_a_first_meeting_the_newer_content_wins_and_a_tie_is_for_a_person():
     assert choose(ours=side("a", 1), theirs=side("b", 1)) == CONFLICT
 
 
+def test_on_the_source_a_peers_copy_never_replaces_or_removes_a_book_here():
+    """2 December 2026: older copies from staging and prod came back over 52 laptop books."""
+    old = {"removed_at": (NOW - timedelta(hours=25)).isoformat()}
+    source = {"source": True, "can_push": True}
+
+    assert choose(ours=side("a"), theirs=side("b"), base="a", **source) == WAIT
+    assert choose(ours=side("a", 5), theirs=side("b", 1), **source) == WAIT
+    assert choose(ours=side("a"), theirs=None, removed_there=old, **source) == WAIT
+    # what only this side changed still goes, and a book only the peer has still comes
+    assert choose(ours=side("b"), theirs=side("a"), base="a", **source) == PUSH
+    assert choose(theirs=side("a"), **source) == PULL
+    # elsewhere the rules are as they were
+    assert choose(ours=side("a"), theirs=side("b"), base="a") == PULL
+
+
 def test_a_removal_waits_out_the_hold_counted_from_the_first_removal():
     young = {"removed_at": (NOW - timedelta(hours=3)).isoformat()}
     old = {"removed_at": (NOW - timedelta(hours=25)).isoformat()}
