@@ -1,13 +1,16 @@
-{# The dictionary's entry writers: each one's state with Start and Pause, and the form that adds one. #}
+{# The dictionary's entry writers: each one's state with Start and Pause, its list's meter, and the form that adds one. #}
+{% load catalog_extras %}
     <p class="muted">Each writer runs the backend's entry writer on one account (a Claude account, or Google's plan as <code>antigravity-cli</code>, which serves Gemini 4 Carbon and Claude Opus), for one language, from one headword list, on the owner's machine. A writer stops while its account is paused in the plans panel. Start and Pause take effect within a minute (the host timer <code>almonium-lexicon-writers.timer</code>); a writer that reaches the end of its list switches itself off. A writer waits out the plan's limits by itself. Pause at % is the five-hour session of a Claude account; Google's plan has no such stop.</p>
     {% if writers %}
     <table class="ops-table">
-      <thead><tr><th>Language</th><th>List</th><th>Account</th><th>Model</th><th>Workers</th><th>Pause at</th><th>Wanted</th><th>On the host</th><th>Last line</th><th></th></tr></thead>
+      <thead><tr><th>Language</th><th>List</th><th>Done</th><th>Account</th><th>Model</th><th>Workers</th><th>Pause at</th><th>Wanted</th><th>On the host</th><th>Last line</th><th></th></tr></thead>
       <tbody>
         {% for w in writers %}
           <tr>
             <th scope="row">{{ w.language }}</th>
             <td>{{ w.word_list }}</td>
+            {% writer_list_meter entries w as meter %}
+            <td class="ops-nowrap">{% if meter %}{% include "catalog/_list_meter.html" %}{% else %}–{% endif %}</td>
             <td class="ops-nowrap">{{ w.account }}</td>
             <td class="ops-nowrap">{{ w.model }} · {{ w.effort }}</td>
             <td>{{ w.workers }}</td>
@@ -28,6 +31,26 @@
     </table>
     {% else %}
       <p class="muted">No writer is set up.</p>
+    {% endif %}
+    {% if entries.lists %}
+    <details class="ops-list-meters">
+      <summary>Lists: how deep each goes and how much of it is written <small class="muted">(counted {{ entries.built_at|date:"H:i" }}{% if entries.stale %}, stale{% endif %})</small></summary>
+      <table class="ops-table">
+        <thead><tr><th>Language</th><th>List</th><th>Done</th><th>Words</th><th>Left</th><th>Frequency, top to deepest (Zipf)</th></tr></thead>
+        <tbody>
+          {% for meter in entries.lists %}
+            <tr>
+              <th scope="row">{{ meter.lang }}</th>
+              <td>{{ meter.name }}</td>
+              <td class="ops-nowrap">{% include "catalog/_list_meter.html" %}</td>
+              <td>{{ meter.words|thousands }}</td>
+              <td>{{ meter.left|thousands }}</td>
+              <td>{{ meter.top_zipf|default:"–" }} → {{ meter.deepest_zipf|default:"–" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </details>
     {% endif %}
     <form method="post" action="{% url 'catalog:lexicon-writer' %}" class="ops-writer-form">
       {% csrf_token %}<input type="hidden" name="action" value="add"><input type="hidden" name="back" value="{{ back }}">

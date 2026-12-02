@@ -50,10 +50,12 @@ def lexicon_status() -> dict | None:
     except (OSError, ValueError):
         return None
     built = parse_datetime(raw.get("built_at") or "")
-    languages = []
+    languages, lists = [], []
     for row in raw.get("languages", []):
         entries = row.get("entries") or 0
         faults = row.get("faults") or {}
+        for meter in row.get("lists") or []:
+            lists.append(_list_meter(row["lang"], meter))
         languages.append(
             {
                 **row,
@@ -96,6 +98,8 @@ def lexicon_status() -> dict | None:
         "languages": languages,
         "writers": writers,
         "totals": totals,
+        # every healthy and rewrite list: its depth and how much of it has an entry
+        "lists": lists,
         # the headword lists a writer can be given, by their name without the language
         "list_names": sorted(
             {name for names in (raw.get("lists") or {}).values() for name in names}
@@ -117,6 +121,24 @@ def writer_label(directory: str) -> str:
     model = versioned(name).replace("claude-", "")
     label = model[:1].upper() + model[1:]
     return f"{label}{' mending' if mending else ''}" + (f" · v{prompt}" if prompt.isdigit() else "")
+
+
+def _list_meter(lang: str, meter: dict) -> dict:
+    words, done = meter.get("words") or 0, meter.get("done") or 0
+    return {
+        **meter,
+        "lang": lang,
+        "key": f"{lang}:{meter['name']}",
+        "left": words - done,
+        "share": round(100 * done / words) if words else 0,
+    }
+
+
+def list_meter(status: dict | None, language: str, word_list: str) -> dict | None:
+    """The meter of one writer's list, or None when the status does not count that list."""
+
+    key = f"{language}:{word_list}"
+    return next((m for m in (status or {}).get("lists", []) if m["key"] == key), None)
 
 
 def _percent(part: int, whole: int) -> str:

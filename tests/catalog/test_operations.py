@@ -245,6 +245,41 @@ def test_the_entries_tab_shows_the_dictionary_by_language_and_by_writer(
     assert "claude-opus-5-5" in page and "$0.0315" in page and "stale" not in page
 
 
+def test_a_writer_shows_how_much_of_its_list_is_written_and_how_deep_the_lists_go(
+    client, staff, settings, tmp_path
+):
+    import json
+
+    from almonium_book_processor.catalog.models import LexiconWriter
+
+    status = tmp_path / "status.json"
+    status.write_text(
+        json.dumps(
+            {
+                "built_at": timezone.now().isoformat(),
+                "languages": [
+                    {
+                        "lang": "it",
+                        "entries": 10,
+                        "lists": [
+                            {"name": "healthy", "words": 19128, "done": 4782, "top_zipf": 4.1, "deepest_zipf": 2.0},
+                            {"name": "rewrite", "words": 3666, "done": 0, "top_zipf": 6.0, "deepest_zipf": 0.0},
+                        ],
+                    }
+                ],
+                "writers": [],
+            }
+        )
+    )
+    settings.LEXICON_STATUS_FILE = str(status)
+    LexiconWriter.objects.create(account="antigravity-cli", language="it", word_list="healthy", model="gemini-4-neon", effort="medium")
+
+    page = _page(client, show="entries")
+
+    assert page.count("4\u202f782 of 19\u202f128 · 25%") == 2  # the writer's row and the lists table
+    assert "0 of 3\u202f666 · 0%" in page and "4.1 → 2.0" in page and "14\u202f346" in page
+
+
 def test_the_entries_tab_says_where_the_status_comes_from_when_there_is_none(
     client, staff, settings
 ):

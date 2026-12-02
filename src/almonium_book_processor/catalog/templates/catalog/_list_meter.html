@@ -1,0 +1,2 @@
+{# One list's meter: a bar and the words with an entry of the words it holds. #}
+{% load catalog_extras %}<span class="run-bar" title="{{ meter.done }} of {{ meter.words }} words of {{ meter.lang }} {{ meter.name }} have an entry; the list goes down to Zipf {{ meter.deepest_zipf }}"><span style="width:{{ meter.share }}%"></span></span><small>{{ meter.done|thousands }} of {{ meter.words|thousands }} · {{ meter.share }}%</small>

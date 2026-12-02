@@ -222,3 +222,12 @@ def short_hash(value):
 
     text = str(value or "").replace("-", "")
     return f"{text[:8]}…{text[-8:]}" if len(text) > 20 else str(value or "")
+
+
+@register.simple_tag
+def writer_list_meter(entries, writer):
+    """The meter of the list an entry writer is given, from the dictionary's status."""
+
+    from almonium_book_processor.catalog.lexicon_status import list_meter
+
+    return list_meter(entries, writer.language, writer.word_list)

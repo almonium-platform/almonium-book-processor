@@ -77,9 +77,12 @@ Level adaptation can run on one of the owner's plans instead of the API: set
   is held as "Nothing finished".
 - **The dictionary's state.** Operations → Entries shows what the backend's entry writers
   have written. The host timer `almonium-lexicon-status.timer` (a user unit in
-  `~/.config/systemd/user`, every 15 minutes) runs the backend's
+  `~/.config/systemd/user`, every 5 minutes since 3 December 2026; a run takes about
+  30 seconds once its checks are cached) runs the backend's
   `scripts/lexicon_research/lexicon_status.py`, which writes
-  `scripts/lexicon_research/out/status/status.json`; `compose.yaml` mounts that folder
+  `scripts/lexicon_research/out/status/status.json`. Each writer's row shows how much of
+  its list has an entry, and "Lists" under the writers shows every healthy and rewrite
+  list: its words, what is left and how deep it goes in frequency; `compose.yaml` mounts that folder
   read-only into the web container (`LEXICON_STATUS_DIR`, `LEXICON_STATUS_FILE`). A page
   that says "stale" means the timer stopped: `systemctl --user status
   almonium-lexicon-status.timer`.
