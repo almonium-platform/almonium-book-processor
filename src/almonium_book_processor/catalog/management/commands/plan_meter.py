@@ -87,6 +87,12 @@ class Command(BaseCommand):
                     account=account.name,
                     defaults={"plan_label": meter["plan_type"] or ""},
                 )
+        if record:
+            from almonium_book_processor.catalog import api_keys
+
+            kept = api_keys.record_meters()
+            if kept:
+                self.stdout.write(f"{kept} API key{'s' if kept != 1 else ''}: month's spend read")
         for config_dir in settings.CLAUDE_CONFIG_DIRS or [None]:
             account = claude_config_dir(config_dir)
             if ("claude-code", account.name) in archived:

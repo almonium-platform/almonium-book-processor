@@ -77,7 +77,9 @@ from almonium_book_processor.catalog.models import (
     Work,
 )
 from almonium_book_processor.catalog.plan_meters import (
+    PlanMeter,
     archived_plan_meters,
+    key_providers,
     plan_meters,
     plan_routing,
 )
@@ -139,6 +141,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
             "meters": (meters := plan_meters()),
             "archived_meters": archived_plan_meters(),
             "routing": plan_routing(meters),
+            "key_providers": key_providers(),
             "guard": _guard_context(),
             "budgets": _budgets_context(),
             "factory": _factory_context(),
@@ -2401,9 +2404,16 @@ def plan_routing_view(request: HttpRequest) -> HttpResponse:
     provider = request.POST.get("provider", "")
     action = request.POST.get("action", "")
     try:
-        if action == "mode":
+        if action == "mode" and request.POST.get("mode") == "off":
+            plan_pause.switch_off(provider)
+            messages.info(
+                request,
+                f"{PlanMeter.label(provider)} is off; nothing calls it until a mode is chosen.",
+            )
+        elif action == "mode":
             mode = request.POST.get("mode", "")
             plan_pause.set_mode(provider, mode)
+            plan_pause.switch_on(provider)
             messages.info(
                 request,
                 "Calls now go to the account with the least of its week used."
@@ -2422,6 +2432,44 @@ def plan_routing_view(request: HttpRequest) -> HttpResponse:
             messages.info(request, f"{account} is spent first from the next call.")
         else:
             messages.error(request, "Choose a mode or the account to spend first.")
+    except ValueError as error:
+        messages.error(request, str(error))
+    return redirect(f"{reverse('catalog:dashboard')}#plans")
+
+
+@staff_member_required
+@require_POST
+def plan_api_key_view(request: HttpRequest) -> HttpResponse:
+    """Add an API key as an account of its provider, change its monthly budget, or remove it."""
+
+    from almonium_book_processor.catalog import api_keys
+
+    action = request.POST.get("action", "")
+    provider = request.POST.get("provider", "")
+    account = request.POST.get("account", "")
+    try:
+        if action == "add":
+            row = api_keys.add(
+                provider,
+                request.POST.get("name", ""),
+                request.POST.get("key", ""),
+                request.POST.get("monthly_budget_usd", ""),
+            )
+            messages.info(
+                request,
+                f"{row.account} is kept, ending …{row.last4}. It is asked after the plans, "
+                f"up to ${row.monthly_budget_usd} a month.",
+            )
+        elif action == "budget" and api_keys.is_key_account(account):
+            budget = api_keys.set_budget(
+                provider, account, request.POST.get("monthly_budget_usd", "")
+            )
+            messages.info(request, f"{account} may spend ${budget} a month.")
+        elif action == "remove" and api_keys.is_key_account(account):
+            api_keys.remove(provider, account)
+            messages.info(request, f"{account} is removed from this environment.")
+        else:
+            messages.error(request, "Add a key, set its budget, or remove it.")
     except ValueError as error:
         messages.error(request, str(error))
     return redirect(f"{reverse('catalog:dashboard')}#plans")

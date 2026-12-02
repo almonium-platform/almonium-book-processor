@@ -1058,3 +1058,22 @@ span.toolbar-step { color: var(--line); background: transparent; }
 .sync-row-failed .sync-what { color: var(--red); }
 @media (max-width: 700px) { .sync-row { grid-template-columns: minmax(0, 1fr); } .sync-choices { justify-content: flex-start; } }
 .tombstone-sync { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: .9rem 0 0; font-size: .85rem; }
+/* The dashboard's AI entry: one group per provider, its switch in the head, its accounts under it. */
+.plans .plan-group { border-top: 1px solid var(--line); padding: .8rem 1rem .2rem; }
+.plan-group-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.1rem; }
+.plan-group-head > strong { font-size: 1.05rem; min-width: 5.5rem; }
+.plans .plan-meter-list { margin-top: .6rem; }
+.plans .plan-meter:last-child { padding-bottom: .7rem; }
+.plans a.plan-meters-inline, a.plan-meters-inline { text-decoration: none; }
+.plan-key-add { border-top: 1px solid var(--line); padding: .7rem 1rem; }
+.plan-key-add > summary { cursor: pointer; font-weight: 600; }
+.plan-key-add form { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem 1rem; margin-top: .7rem; }
+.plan-key-add label { display: grid; gap: 3px; font-size: .75rem; color: var(--muted); }
+.plan-key-add input, .plan-key-add select { height: 32px; padding: 0 .5rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; font: inherit; font-size: .85rem; }
+.plan-key-add .plan-key-secret input { width: 22rem; max-width: 80vw; }
+.plan-key-add p { margin: .6rem 0 0; }
+.plan-key-budget { display: flex; align-items: center; gap: .4rem; }
+.plan-key-budget input { width: 5rem; }
+.plans .plan-meter-all { padding-top: .7rem; border-top: 1px solid var(--line); }
+.plans .plan-archived { padding: 0 1rem .7rem; }
+.plans .plan-meter-secondary { display: flex; justify-content: flex-end; gap: .9rem; }

@@ -85,6 +85,14 @@ class BudgetReached(AllowanceUsedUp):
         self.until = None
 
 
+class KeyRefused(AllowanceUsedUp):
+    """An API key the provider refused, for credit or for the key itself (catalog/api_keys.py).
+
+    An ``AllowanceUsedUp``, so the call goes to the next account and, with none, the book
+    waits; unlike a plan's passing refusal it is not asked a second time.
+    """
+
+
 class NetworkDown(CallFailed):
     """The provider could not be reached: the machine's network, not the plan or the book.
 
@@ -169,6 +177,9 @@ def tried_twice(
 
     try:
         return call()
+    except KeyRefused:
+        # the provider will not take this key: asking again changes nothing
+        raise
     except subprocess.TimeoutExpired as error:
         # The CLI was killed, but the model may well have finished the work and the plan paid
         # for it; asking again pays twice for the slowest call of the book. The window fails,

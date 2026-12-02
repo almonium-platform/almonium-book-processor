@@ -301,7 +301,7 @@ def test_the_dashboard_sets_the_mode_and_the_first_account(client, control, work
     plan_pause.seed_priorities("claude-code", [".claude-2", ".claude"])
     client.force_login(get_user_model().objects.create_user("staff", is_staff=True))
     page = client.get(reverse("catalog:dashboard")).content.decode()
-    assert "Spending order" in page and "Spend first" in page
+    assert ">In order</button>" in page and "Spend first" in page
 
     client.post(
         reverse("catalog:plan-routing"),

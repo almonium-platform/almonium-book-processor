@@ -1394,6 +1394,35 @@ class PlanRouting(TimestampedModel):
         return f"{self.provider}: {self.get_mode_display()}"
 
 
+class ApiKeyAccount(TimestampedModel):
+    """An API key the owner added on the dashboard: one more account of a provider.
+
+    It stands in the same list as the plan accounts the CLIs are signed in to (``account`` is
+    its name there, always ``key-…``), is paused, ordered and limited the same way, and is
+    billed per call at list price instead of drawing on a weekly allowance. The key itself is
+    kept encrypted (``catalog/api_keys.py``) and is never shown again; ``last4`` is what the
+    page prints. ``month_usd`` is what its calls cost this ``month``, counted here because
+    the provider keeps no meter a CLI could read.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    provider = models.CharField(max_length=20)
+    account = models.CharField(max_length=80)
+    secret = models.TextField()
+    last4 = models.CharField(max_length=4, blank=True)
+    monthly_budget_usd = models.DecimalField(max_digits=10, decimal_places=2)
+    month = models.DateField(null=True, blank=True)
+    month_usd = models.DecimalField(max_digits=12, decimal_places=6, default=Decimal("0"))
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["provider", "account"], name="unique_api_key_account")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.provider}: {self.account}"
+
+
 class PublishSwitch(TimestampedModel):
     """Whether ready editions are published by themselves here; one row, pressed on the dashboard.
 

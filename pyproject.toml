@@ -12,6 +12,8 @@ license = { text = "Proprietary" }
 authors = [{ name = "Almonium" }]
 dependencies = [
   "beautifulsoup4>=4.12,<5",
+  # Encrypts the API keys the owner adds on the dashboard (catalog/api_keys.py).
+  "cryptography>=44",
   # Held below 5.7 with kombu: from 5.7.0 kombu asks RabbitMQ 4 for a fixed limit per
   # consumer, so a job waiting for its retry time takes the worker's one place and
   # nothing behind it starts (measured on the deployed 4.1 broker, 2026-11-27). 5.6 asks

@@ -21,6 +21,33 @@ unless it says so.
   first use, so the first offline alignment after a fresh image takes minutes.
   After changing a model pin: `manage.py check --tag nlp`.
 
+## AI on this machine: plans and API keys (3 December 2026)
+
+The dashboard entry "AI on this machine" lists what this environment can call
+itself: the plan accounts signed in with a CLI here and the API keys added
+here. The laptop, staging and production each show their own.
+
+- Each provider has one switch. **Off** pauses every account of it
+  (`plan_pause.SWITCHED_OFF`); **In order** spends the list top down;
+  **Balanced** sends a call to the plan account with the least of its week
+  used. Choosing a mode switches the provider back on.
+- **Add an API key** (Claude only, and only where `AI_PLANS` names
+  `claude-code`, since the key is used through that CLI): a name, the key, a
+  monthly budget in dollars. It becomes the account `key-<name>`.
+- A key is asked after the plan accounts whatever the mode, because a call on
+  it costs its list price. "Spend first" can still put one first by hand.
+- A key stops for the month once its calls have cost its budget
+  (`ApiKeyAccount.monthly_budget_usd`, counted from what the CLI reports per
+  call), and is paused with a note when the provider refuses it for credit or
+  for the key itself. Press Run after topping it up.
+- The key is encrypted under a key derived from this environment's
+  `SECRET_KEY` and never shown again. To read one back:
+  `python manage.py shell -c "from almonium_book_processor.catalog import api_keys; print(api_keys.environment('claude-code', 'key-<name>'))"`
+  on that environment. If `SECRET_KEY` changes, stored keys cannot be read:
+  remove them and add them again.
+- `COVER_JUDGE=` (empty) keeps an environment from judging covers; production
+  runs so, the laptop chooses covers and sync carries them.
+
 ## The plan worker (owner's machine only)
 
 Level adaptation can run on one of the owner's plans instead of the API: set

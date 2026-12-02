@@ -5,111 +5,10 @@
 <div class="page-heading catalogue-heading">
   <div><p class="eyebrow">Editorial catalogue</p><h1>Public books</h1></div>
   <div class="catalogue-actions">
-    {% if meters or archived_meters %}
-    <details class="plan-meters" id="plans">
-      <summary class="plan-meters-inline" title="Plans this week: open for what is left and when each resets">
-        {% for meter in meters %}<span class="plan-meter-inline{% if meter.stale %} plan-meter-stale{% endif %}{% if meter.paused %} plan-meter-paused{% endif %}{% if meter.in_use %} plan-meter-in-use{% endif %}"{% if meter.in_use %} title="In use now: {{ meter.used_by|join:', ' }}"{% endif %}>{{ meter.short_label }} <span class="run-bar"><span style="width:{{ meter.week_percent }}%"></span></span>{{ meter.week_percent }}%{% if meter.paused %} ⏸{% endif %}</span>{% empty %}<span class="plan-meter-inline">Plans ({{ archived_meters|length }} archived)</span>{% endfor %}
-      </summary>
-      <section class="panel plan-meters-popover" aria-label="Plan accounts">
-        <p class="eyebrow">Plans this week</p>
-        <ul class="plan-meter-list">
-          {% for meter in meters %}
-          <li class="plan-meter{% if meter.stale %} plan-meter-stale{% endif %}{% if meter.paused %} plan-meter-paused{% endif %}{% if meter.in_use %} plan-meter-in-use{% endif %}" title="Read {{ meter.read_at|timesince }} ago{% if meter.stale %}; the host's meter timer has not run for over an hour{% endif %}">
-            <div class="plan-meter-who">
-              <p><strong>{{ meter.provider_label }}</strong> <code>{{ meter.account }}</code></p>
-              {% if meter.in_use %}<p class="plan-meter-sub plan-meter-using">In use now: {{ meter.used_by|join:", " }}</p>{% endif %}
-              {% if meter.email or meter.plan_label %}<p class="plan-meter-sub">{{ meter.email }}{% if meter.email and meter.plan_label %} · {% endif %}{{ meter.plan_label }}</p>{% endif %}
-              {% if meter.workers %}<p class="plan-meter-sub">worker{{ meter.workers|length|pluralize }}: {{ meter.workers|join:", " }}</p>{% endif %}
-            </div>
-            <div class="plan-meter-usage">
-              <p class="plan-meter-headline"><strong>{{ meter.period_label }} {{ meter.week_percent }}% used{% if meter.paused and not meter.paused_at_limit %} · paused{% endif %}</strong><span>{% if meter.units_limit is not None %}{{ meter.units_left|thousands }} of {{ meter.units_limit|thousands }} chars left{% else %}${{ meter.left_usd|floatformat:2 }} of ${{ meter.week_usd|floatformat:2 }} left{% endif %}</span></p>
-              <span class="plan-meter-bar"><span class="run-bar{% if meter.week_percent >= 85 %} run-bar-high{% endif %}"><span style="width:{{ meter.week_percent }}%"></span></span>{% if meter.pause_at_percent is not None %}<i class="plan-meter-limit" style="left:{{ meter.pause_at_percent }}%" title="Pauses at {{ meter.pause_at_percent }}%"></i>{% endif %}</span>
-              <p class="plan-meter-sub plan-meter-resets"><span>{% if meter.resets_at %}{{ meter.period_label }} resets {{ meter.resets_at|date:"D j M H:i" }}{% else %}{{ meter.period_label }} reset unknown{% endif %}</span>{% if meter.session_percent is not None %}<span>Session {{ meter.session_percent }}%{% if meter.session_resets_at %}, resets {{ meter.session_resets_at|date:"H:i" }}{% endif %}</span>{% endif %}{% if meter.fable_week_percent is not None %}<span>Fable {{ meter.fable_week_percent }}%</span>{% endif %}{% if meter.paused_at_week_limit %}<strong>Paused at {{ meter.pause_at_percent }}% limit</strong>{% elif meter.paused_at_session_limit %}<strong>Paused at {{ meter.pause_at_session_percent }}% session limit</strong>{% elif not meter.paused %}{% if meter.pause_at_percent is not None and meter.pause_at_session_percent is not None %}<strong>Auto-pauses at {{ meter.pause_at_percent }}% week / {{ meter.pause_at_session_percent }}% session</strong>{% elif meter.pause_at_percent is not None %}<strong>Auto-pauses at {{ meter.pause_at_percent }}%</strong>{% elif meter.pause_at_session_percent is not None %}<strong>Auto-pauses at {{ meter.pause_at_session_percent }}% session</strong>{% endif %}{% endif %}</p>
-            </div>
-            <div class="plan-meter-renews">
-              <span class="plan-meter-label">Renews</span>
-              {% if meter.is_routable %}
-              <details>
-                <summary title="{% if meter.renews_on %}Paid on the {{ meter.renews_on|date:'jS' }} of the month{% else %}No CLI knows the billing day; set it here{% endif %}"><span class="plan-meter-date">{% if meter.renews_next %}{{ meter.renews_next|date:"D j M" }}{% else %}Not set{% endif %}</span><span class="plan-meter-change">{% if meter.renews_on %}Change{% else %}Set{% endif %}</span><span class="plan-meter-cancel">Cancel</span></summary>
-                <form method="post" action="{% url 'catalog:plan-account-details' %}">{% csrf_token %}<input type="hidden" name="provider" value="{{ meter.provider }}"><input type="hidden" name="account" value="{{ meter.account }}"><input type="date" name="renews_on" value="{{ meter.renews_on|date:'Y-m-d' }}" aria-label="Renewal date of {{ meter.account }}"><button class="button button-small button-soft" type="submit">Save</button></form>
-              </details>
-              {% else %}
-              <p class="plan-meter-date" title="Read from {{ meter.provider_label }} subscription">{% if meter.renews_next %}{{ meter.renews_next|date:"D j M" }}{% else %}Not set{% endif %}</p>
-              {% endif %}
-            </div>
-            {% if meter.is_routable %}
-            <form method="post" action="{% url 'catalog:plan-account-pause' %}" class="plan-meter-action">{% csrf_token %}<input type="hidden" name="provider" value="{{ meter.provider }}"><input type="hidden" name="account" value="{{ meter.account }}">
-              {# The first submit button is the one Enter presses: it saves the limits and leaves the account as it is. #}
-              <button class="visually-hidden" type="submit" name="action" value="limit" tabindex="-1">Save limit</button>
-              <span class="plan-meter-controls">
-                <span class="plan-meter-field">
-                  <label class="plan-meter-label" for="pause-at-{{ forloop.counter }}">Week max</label>
-                  <span class="plan-meter-percent"><input id="pause-at-{{ forloop.counter }}" type="number" name="pause_at" min="1" max="100" placeholder="Off" value="{{ meter.pause_at_percent|default_if_none:'' }}" data-submit-on-change title="Pause this account when its week reaches this share; empty is no limit">%</span>
-                </span>
-                {% if meter.has_session %}
-                <span class="plan-meter-field">
-                  <label class="plan-meter-label" for="pause-at-session-{{ forloop.counter }}">Session max</label>
-                  <span class="plan-meter-percent"><input id="pause-at-session-{{ forloop.counter }}" type="number" name="pause_at_session" min="1" max="100" placeholder="Off" value="{{ meter.pause_at_session_percent|default_if_none:'' }}" data-submit-on-change title="Pause this account when its five-hour session reaches this share; empty is no limit; resumes when the session resets">%</span>
-                </span>
-                {% endif %}
-                {% if meter.paused %}<button class="button button-small button-secondary" type="submit" name="action" value="resume" title="Let calls use this account again; a limit it is already past does not stop it">Run</button>{% else %}<button class="button button-small" type="submit" name="action" value="pause" title="Send this account's calls to the next open account of the plan; with none open, books wait and nothing is paid">Pause</button>{% endif %}
-              </span>
-              <div class="plan-meter-secondary"><button class="link-button plan-meter-archive" type="submit" name="action" value="archive" onclick="return confirm('Archive {{ meter.account }}? It will be hidden and unused until restored.')" title="Hide this account and stop using it; restore it anytime from Archived">Archive</button></div>
-            </form>
-            {% else %}
-            <div class="plan-meter-action plan-meter-readonly">
-              <span class="plan-meter-label">Audio TTS</span>
-              <span class="plan-meter-sub">Read-only meter</span>
-            </div>
-            {% endif %}
-          </li>
-          {% endfor %}
-        </ul>
-        {% if routing %}
-        <div class="plan-routing">
-          <p class="eyebrow">Spending order</p>
-          {% for plan in routing %}
-          <div class="plan-routing-row">
-            <strong class="plan-routing-plan">{{ plan.label }}</strong>
-            <form method="post" action="{% url 'catalog:plan-routing' %}">{% csrf_token %}<input type="hidden" name="provider" value="{{ plan.provider }}"><input type="hidden" name="action" value="mode">
-              <span class="plan-routing-modes" role="group" aria-label="How {{ plan.label }} calls choose an account">
-                <button type="submit" name="mode" value="order" class="{% if not plan.balanced %}is-active{% endif %}" aria-pressed="{% if plan.balanced %}false{% else %}true{% endif %}" title="Spend the first account until it is used up or paused, then the next">In order</button>
-                <button type="submit" name="mode" value="balanced" class="{% if plan.balanced %}is-active{% endif %}" aria-pressed="{% if plan.balanced %}true{% else %}false{% endif %}" title="Send each call to the account with the least of its week used, by the last reading">Balanced</button>
-              </span>
-            </form>
-            <ol class="plan-routing-order">
-              {% if plan.balanced %}
-              {% for meter in plan.accounts|dictsort:"week_percent" %}<li{% if meter.paused %} class="is-paused"{% endif %}><span class="plan-routing-rank" title="Share of the week used">{{ meter.week_percent }}%</span><code>{{ meter.account }}</code><span class="plan-routing-email">{{ meter.email }}</span>{% if meter.paused %}<span class="plan-routing-note">paused</span>{% elif forloop.first %}<span class="plan-routing-note">next call</span>{% endif %}</li>{% endfor %}
-              {% else %}
-              {% for meter in plan.accounts %}<li{% if meter.paused %} class="is-paused"{% endif %}><span class="plan-routing-rank">{{ forloop.counter }}</span><code>{{ meter.account }}</code><span class="plan-routing-email">{{ meter.email }}</span>{% if meter.paused %}<span class="plan-routing-note">paused</span>{% endif %}{% if not forloop.first %}<form method="post" action="{% url 'catalog:plan-routing' %}">{% csrf_token %}<input type="hidden" name="provider" value="{{ plan.provider }}"><input type="hidden" name="action" value="first"><input type="hidden" name="account" value="{{ meter.account }}"><button class="link-button" type="submit" title="Spend this account first from the next call">Spend first</button></form>{% endif %}</li>{% endfor %}
-              {% endif %}
-            </ol>
-          </div>
-          {% endfor %}
-        </div>
-        {% endif %}
-        <div class="plan-meter-all">
-          <form method="post" action="{% url 'catalog:plan-account-pause' %}">{% csrf_token %}<input type="hidden" name="action" value="pause-all"><button class="button button-small button-secondary" type="submit">Pause all</button></form>
-          <form method="post" action="{% url 'catalog:plan-account-pause' %}">{% csrf_token %}<input type="hidden" name="action" value="resume-all"><button class="button button-small button-secondary" type="submit">Resume all</button></form>
-        </div>
-        {% if archived_meters %}
-        <details class="plan-archived">
-          <summary>Archived ({{ archived_meters|length }})</summary>
-          <ul class="plan-archived-list">
-            {% for meter in archived_meters %}
-            <li class="plan-archived-item">
-              <div class="plan-archived-who">
-                <strong>{{ meter.provider_label }}</strong> <code>{{ meter.account }}</code>
-                {% if meter.email or meter.plan_label %}<span class="plan-meter-sub">{{ meter.email }}{% if meter.email and meter.plan_label %} · {% endif %}{{ meter.plan_label }}</span>{% endif %}
-              </div>
-              <form method="post" action="{% url 'catalog:plan-account-pause' %}">{% csrf_token %}<input type="hidden" name="provider" value="{{ meter.provider }}"><input type="hidden" name="account" value="{{ meter.account }}"><button class="button button-small button-secondary" type="submit" name="action" value="restore" title="Bring this account back to the dashboard, routing and meters">Restore</button></form>
-            </li>
-            {% endfor %}
-          </ul>
-        </details>
-        {% endif %}
-      </section>
-    </details>
+    {% if meters %}
+    <a class="plan-meters-inline" href="#plans" data-open-plans title="The AI this machine can call: open for the switches">
+        {% for meter in meters %}<span class="plan-meter-inline{% if meter.stale %} plan-meter-stale{% endif %}{% if meter.paused %} plan-meter-paused{% endif %}{% if meter.in_use %} plan-meter-in-use{% endif %}"{% if meter.in_use %} title="In use now: {{ meter.used_by|join:', ' }}"{% endif %}>{{ meter.short_label }} <span class="run-bar"><span style="width:{{ meter.week_percent }}%"></span></span>{{ meter.week_percent }}%{% if meter.paused %} ⏸{% endif %}</span>{% endfor %}
+    </a>
     {% endif %}
     <a class="button" href="{% url 'catalog:upload' %}">Upload source</a>
   </div>
@@ -151,6 +50,7 @@
     <span title="{{ alignment.confirmed|floatformat:'0g' }} confirmed and {{ alignment.uncertain|floatformat:'0g' }} unconfirmed groups in the completed runs shown here">{{ alignment.confirmed_percent|floatformat:1 }}% of groups confirmed</span>
     {% endif %}
   </section>
+  {% include "catalog/_plans.html" %}
   <details class="book-queue spending" id="spending"{% if budgets.reached %} open{% endif %}>
     <summary class="book-queue-head">
       <strong>Spending · {{ budgets.month|date:"F" }}</strong>

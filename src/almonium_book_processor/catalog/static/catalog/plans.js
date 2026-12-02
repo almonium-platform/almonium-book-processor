@@ -1,6 +1,6 @@
-// The plans popover on the dashboard: a limit typed in its field is saved once the owner stops
-// typing, the popover opens again after a save so the change can be seen where it was made, and
-// it closes on Escape or a click outside it.
+// The dashboard's AI entry: a limit typed in its field is saved once the owner stops typing,
+// and the entry is open after a save, or when the meters in the page heading are pressed, so
+// a change is seen where it was made.
 (function () {
   var timers = new WeakMap();
 
@@ -11,31 +11,16 @@
     timers.set(field.form, setTimeout(function () { field.form.requestSubmit(field.form.querySelector("button[value=limit]")); }, 900));
   });
 
-  // Like any popover: Escape or a click outside it closes it.
-  function closePlans() {
+  function openPlans() {
     var plans = document.getElementById("plans");
-    if (!plans || !plans.open) return false;
-    plans.open = false;
-    return true;
+    if (plans) plans.open = true;
   }
 
-  document.addEventListener("keydown", function (event) {
-    if (event.key !== "Escape") return;
-    var plans = document.getElementById("plans");
-    // an open date field inside closes first; the next Escape closes the popover
-    var inner = plans && plans.querySelector("details[open]");
-    if (inner) { inner.open = false; return; }
-    if (closePlans()) plans.querySelector("summary").focus();
-  });
-
   document.addEventListener("click", function (event) {
-    var plans = document.getElementById("plans");
-    if (plans && plans.open && !plans.contains(event.target)) closePlans();
+    if (event.target.closest("[data-open-plans]")) openPlans();
   });
 
   document.addEventListener("DOMContentLoaded", function () {
-    if (location.hash !== "#plans") return;
-    var plans = document.getElementById("plans");
-    if (plans) plans.open = true;
+    if (location.hash === "#plans") openPlans();
   });
 })();

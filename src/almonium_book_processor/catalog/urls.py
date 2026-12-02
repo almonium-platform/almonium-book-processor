@@ -276,6 +276,7 @@ urlpatterns = [
     path("spending/caps/", views.set_budgets_view, name="set-budgets"),
     path("plan-accounts/pause/", views.plan_account_pause_view, name="plan-account-pause"),
     path("plan-accounts/details/", views.plan_account_details_view, name="plan-account-details"),
+    path("plan-accounts/api-key/", views.plan_api_key_view, name="plan-api-key"),
     path("plan-accounts/routing/", views.plan_routing_view, name="plan-routing"),
     path("factory/switch/", views.factory_switch_view, name="factory-switch"),
     path("sync/", views.sync_action_view, name="sync-action"),

@@ -19,6 +19,7 @@ from pathlib import Path
 from django.conf import settings
 from django.utils import timezone
 
+from almonium_book_processor.ai.pricing import KEY_ACCOUNT_PREFIX
 from almonium_book_processor.catalog.models import (
     PlanAccount,
     PlanAccountPause,
@@ -104,8 +105,16 @@ def open_claude_accounts() -> list[Path]:
         for provider, account in (paused_accounts() | archived_accounts())
         if provider == "claude-code"
     }
+    from almonium_book_processor.catalog import api_keys
+
+    # the keys the owner added stand after the plan accounts: a key bills every call at list
     return call_order(
-        "claude-code", [path for path in configured_accounts() if path.name not in blocked]
+        "claude-code",
+        [
+            path
+            for path in [*configured_accounts(), *api_keys.open_accounts("claude-code")]
+            if path.name not in blocked
+        ],
     )
 
 
@@ -147,7 +156,16 @@ def call_order(provider: str, accounts: list[Path]) -> list[Path]:
 
     if routing_mode(provider) == PlanRouting.Mode.BALANCED:
         used = week_used(provider, [path.name for path in accounts])
-        return sorted(accounts, key=lambda path: (used.get(path.name, 101), *ranked(path)))
+        # balancing is among the plans, whose weeks are paid for either way; a key costs per
+        # call, so it is still asked only after them
+        return sorted(
+            accounts,
+            key=lambda path: (
+                path.name.startswith(KEY_ACCOUNT_PREFIX),
+                used.get(path.name, 101),
+                *ranked(path),
+            ),
+        )
     return sorted(accounts, key=ranked)
 
 
@@ -240,6 +258,38 @@ def restore(provider: str, account: str) -> None:
     PlanAccount.objects.update_or_create(
         provider=provider, account=account, defaults={"archived": False}
     )
+    apply_to_workers()
+
+
+SWITCHED_OFF = "Switched off"
+
+
+def switch_off(provider: str) -> int:
+    """Pause every account of one provider; an account already paused keeps its own note."""
+
+    if provider not in PROVIDERS:
+        raise ValueError(f"Unknown plan provider: {provider}")
+    accounts = [account for known, account in known_accounts() if known == provider]
+    for account in accounts:
+        PlanAccountPause.objects.get_or_create(
+            provider=provider, account=account, defaults={"note": SWITCHED_OFF}
+        )
+    apply_to_workers()
+    return len(accounts)
+
+
+def switch_on(provider: str) -> None:
+    """Put back the accounts ``switch_off`` paused; with none open after that, every one.
+
+    An account paused at its own limit or by hand stays so, unless that would leave the
+    provider with nothing to call: the owner pressed a mode to have it working.
+    """
+
+    rows = PlanAccountPause.objects.filter(provider=provider)
+    rows.filter(note=SWITCHED_OFF).delete()
+    accounts = {account for known, account in known_accounts() if known == provider}
+    if accounts and accounts <= set(rows.values_list("account", flat=True)):
+        rows.delete()
     apply_to_workers()
 
 
@@ -400,6 +450,9 @@ def known_accounts() -> list[tuple[str, str]]:
         from almonium_book_processor.ai.antigravity_provider import ACCOUNT
 
         accounts.add(("antigravity", ACCOUNT))
+    from almonium_book_processor.catalog.models import ApiKeyAccount
+
+    accounts.update(ApiKeyAccount.objects.values_list("provider", "account"))
     accounts -= archived_accounts()
     return sorted(accounts, key=lambda pair: (pair[0] != "codex", pair[1]))
 

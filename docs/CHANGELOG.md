@@ -4,6 +4,31 @@ Newest first, one entry per day the service changed, with the commits that
 carry the work. Measurements recorded on the day live here too; the backlog
 keeps only what is open. Cross-repository work names its repository.
 
+## 2026-12-03
+
+- The plans popover became a dashboard entry, "AI on this machine": the
+  accounts this environment can call itself, grouped by provider, each group
+  with one switch, Off / In order / Balanced (`plan_pause.switch_off`,
+  `switch_on`; Off pauses every account of the provider with the note
+  `SWITCHED_OFF`). The meters in the page heading open it.
+- An API key is one more account of its provider, added on that entry
+  (`catalog/api_keys.py`, `ApiKeyAccount`, migration 0062). For Claude the
+  same CLI makes the call with `ANTHROPIC_API_KEY` set. A key is asked after
+  the plan accounts, in Balanced too; its calls are recorded at list price
+  (`pricing.plan_priced`); it stops for the month at its budget (default
+  entered on the form: $200) and is paused when the provider refuses it
+  (`api_keys.REFUSED`). The key is stored encrypted under a key derived from
+  `SECRET_KEY` and listed by its last four characters. New dependency:
+  `cryptography`. Measured: with an empty Claude folder and a key that has no
+  credit, the CLI answered `Credit balance is too low` as JSON, cost 0.
+- `COVER_JUDGE` left empty means no cover is judged in that environment.
+  Production set it so (infra): with plans named there on 2 December it
+  queued 98 cover judgements the laptop had made already; 17 ran before the
+  accounts were paused and the other 81 were taken off the queue.
+- Infra: a books deploy no longer cuts a plans job off. The previous slot's
+  `plans` container is told to stop, finishes the job in hand (up to six
+  hours) and is removed when it exits.
+
 ## 2026-12-02
 
 - Production can make the levels of the books its own readers open, without the

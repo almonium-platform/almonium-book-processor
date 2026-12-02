@@ -1,0 +1,67 @@
+{% load catalog_extras %}
+{# The AI this environment can call itself: the plans signed in on this machine and the API keys added here. #}
+<details class="book-queue plans" id="plans">
+  <summary class="book-queue-head">
+    <strong>AI on this machine</strong>
+    <span class="book-queue-tick">{% for plan in routing %}{{ plan.label }} {% if plan.open %}{{ plan.open }} of {{ plan.accounts|length }} on{% else %}off{% endif %}{% if not forloop.last %} · {% endif %}{% empty %}none signed in{% endfor %}</span>
+  </summary>
+  {% for plan in routing %}
+  <section class="plan-group" aria-label="{{ plan.label }} accounts">
+    <header class="plan-group-head">
+      <strong>{{ plan.label }}</strong>
+      <form method="post" action="{% url 'catalog:plan-routing' %}">{% csrf_token %}<input type="hidden" name="provider" value="{{ plan.provider }}"><input type="hidden" name="action" value="mode">
+        <span class="plan-routing-modes" role="group" aria-label="Whether and how {{ plan.label }} is called">
+          <button type="submit" name="mode" value="off" class="{% if not plan.open %}is-active{% endif %}" aria-pressed="{% if plan.open %}false{% else %}true{% endif %}" title="Call no {{ plan.label }} account: work that needs it waits, and nothing is paid">Off</button>
+          <button type="submit" name="mode" value="order" class="{% if plan.open and not plan.balanced %}is-active{% endif %}" aria-pressed="{% if plan.open and not plan.balanced %}true{% else %}false{% endif %}" title="Spend the first account until it is used up or paused, then the next">In order</button>
+          <button type="submit" name="mode" value="balanced" class="{% if plan.open and plan.balanced %}is-active{% endif %}" aria-pressed="{% if plan.open and plan.balanced %}true{% else %}false{% endif %}" title="Send each call to the plan account with the least of its week used; API keys are still asked only after the plans">Balanced</button>
+        </span>
+      </form>
+      <small class="muted">{% if not plan.open %}Off: nothing here calls {{ plan.label }}.{% elif plan.balanced %}Each call goes to the plan account with the least of its week used{% if plan.takes_keys %}; a key only after the plans{% endif %}.{% else %}Calls go down this list: the next account when one is used up or paused.{% endif %}</small>
+    </header>
+    <ul class="plan-meter-list">
+      {% for meter in plan.accounts %}{% include "catalog/_plan_account.html" with first=forloop.first %}{% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+  {% for meter in meters %}{% if not meter.is_routable %}
+  <section class="plan-group" aria-label="{{ meter.provider_label }}">
+    <header class="plan-group-head"><strong>{{ meter.provider_label }}</strong><small class="muted">Read only: its meter is shown, nothing here switches it.</small></header>
+    <ul class="plan-meter-list">{% include "catalog/_plan_account.html" with first=True plan=None %}</ul>
+  </section>
+  {% endif %}{% endfor %}
+  {% if key_providers %}
+  <details class="plan-key-add"{% if not routing %} open{% endif %}>
+    <summary>Add an API key</summary>
+    <form method="post" action="{% url 'catalog:plan-api-key' %}" autocomplete="off">{% csrf_token %}<input type="hidden" name="action" value="add">
+      <label><span>For</span><select name="provider">{% for key_provider in key_providers %}<option value="{{ key_provider.provider }}">{{ key_provider.label }}</option>{% endfor %}</select></label>
+      <label><span>Name</span><input type="text" name="name" required maxlength="40" placeholder="org-credit" title="How this key is listed here; letters and digits"></label>
+      <label class="plan-key-secret"><span>Key</span><input type="password" name="key" required autocomplete="new-password" placeholder="Paste the key" title="Kept encrypted here and never shown again; only its last four characters are listed"></label>
+      <label><span>Month's budget $</span><input type="number" name="monthly_budget_usd" required min="1" step="1" value="200"></label>
+      <button class="button button-small" type="submit">Add key</button>
+    </form>
+    <p class="muted">A key is one more account in its list, asked after the plans because every call on it costs its full price. It stops for the month at its budget, and is paused if the provider refuses it.</p>
+  </details>
+  {% endif %}
+  {% if routing %}
+  <div class="book-queue-actions plan-meter-all">
+    <form method="post" action="{% url 'catalog:plan-account-pause' %}">{% csrf_token %}<input type="hidden" name="action" value="pause-all"><button class="button button-small button-secondary" type="submit">Pause all</button></form>
+    <form method="post" action="{% url 'catalog:plan-account-pause' %}">{% csrf_token %}<input type="hidden" name="action" value="resume-all"><button class="button button-small button-secondary" type="submit">Resume all</button></form>
+  </div>
+  {% endif %}
+  {% if archived_meters %}
+  <details class="plan-archived">
+    <summary>Archived ({{ archived_meters|length }})</summary>
+    <ul class="plan-archived-list">
+      {% for meter in archived_meters %}
+      <li class="plan-archived-item">
+        <div class="plan-archived-who">
+          <strong>{{ meter.provider_label }}</strong> <code>{{ meter.account }}</code>
+          {% if meter.email or meter.plan_label %}<span class="plan-meter-sub">{{ meter.email }}{% if meter.email and meter.plan_label %} · {% endif %}{{ meter.plan_label }}</span>{% endif %}
+        </div>
+        <form method="post" action="{% url 'catalog:plan-account-pause' %}">{% csrf_token %}<input type="hidden" name="provider" value="{{ meter.provider }}"><input type="hidden" name="account" value="{{ meter.account }}"><button class="button button-small button-secondary" type="submit" name="action" value="restore" title="Bring this account back to the dashboard, routing and meters">Restore</button></form>
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</details>

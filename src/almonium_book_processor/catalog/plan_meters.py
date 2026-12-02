@@ -65,10 +65,17 @@ class PlanMeter:
     units_limit: int | None = None
     # Hidden from the active dashboard, routing, and writers; restorable from the popover.
     archived: bool = False
+    # An API key the owner added (catalog/api_keys.py): what it has spent this month and may.
+    budget_spent_usd: Decimal | None = None
+    budget_usd: Decimal | None = None
+
+    @property
+    def is_key(self) -> bool:
+        return self.budget_usd is not None
 
     @property
     def is_monthly(self) -> bool:
-        return self.provider == "elevenlabs"
+        return self.provider == "elevenlabs" or self.is_key
 
     @property
     def is_routable(self) -> bool:
@@ -137,7 +144,7 @@ class PlanMeter:
         return (
             self.session_percent is not None
             or self.pause_at_session_percent is not None
-            or self.provider in ("claude-code", "antigravity")
+            or (self.provider in ("claude-code", "antigravity") and not self.is_key)
         )
 
     @property
@@ -194,6 +201,9 @@ def plan_meters(*, include_archived: bool = False) -> list[PlanMeter]:
         )
         if reading is not None:
             latest[pair] = reading
+    from almonium_book_processor.catalog import api_keys
+
+    key_budgets = api_keys.budgets()
     since = timezone.now() - IN_USE_WITHIN
     on_books = set(
         AIRun.objects.filter(updated_at__gte=since)
@@ -250,6 +260,8 @@ def plan_meters(*, include_archived: bool = False) -> list[PlanMeter]:
                 units_used=reading.units_used,
                 units_limit=reading.units_limit,
                 archived=is_archived,
+                budget_spent_usd=key_budgets[key][0] if key in key_budgets else None,
+                budget_usd=key_budgets[key][1] if key in key_budgets else None,
             )
         )
     return sorted(
@@ -325,10 +337,29 @@ def _rising(reading: PlanMeterReading) -> bool:
     )
 
 
+def key_providers() -> list[dict]:
+    """The providers an API key can be added for here: those whose CLI this environment runs.
+
+    A key is used through the provider's CLI, so where ``AI_PLANS`` does not name the plan
+    there is nothing to make the call with.
+    """
+
+    from almonium_book_processor.ai import gateway
+    from almonium_book_processor.catalog import api_keys
+
+    here = gateway.plans_here()
+    return [
+        {"provider": provider, "label": PlanMeter.label(provider)}
+        for provider in api_keys.PROVIDERS
+        if provider in here
+    ]
+
+
 def plan_routing(meters: list[PlanMeter]) -> list[dict]:
     """Each plan's way of choosing among its accounts, with the accounts in the order calls
     try them when they go in order (an account without a priority last, by name)."""
 
+    from almonium_book_processor.catalog import api_keys
     from almonium_book_processor.catalog.models import PlanRouting
 
     modes = dict(PlanRouting.objects.values_list("provider", "mode"))
@@ -341,6 +372,10 @@ def plan_routing(meters: list[PlanMeter]) -> list[dict]:
         if not own:
             continue
         mode = modes.get(provider, PlanRouting.Mode.ORDER)
+        balanced = mode == PlanRouting.Mode.BALANCED
+        if balanced:
+            # as calls go: the plan with least of its week used first, the keys after the plans
+            own.sort(key=lambda meter: (meter.is_key, meter.week_percent))
         plans.append(
             {
                 "provider": provider,
@@ -348,6 +383,8 @@ def plan_routing(meters: list[PlanMeter]) -> list[dict]:
                 "mode": mode,
                 "balanced": mode == PlanRouting.Mode.BALANCED,
                 "accounts": own,
+                "open": sum(1 for meter in own if not meter.paused),
+                "takes_keys": provider in api_keys.PROVIDERS,
             }
         )
     return plans

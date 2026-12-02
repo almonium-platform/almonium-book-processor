@@ -75,6 +75,11 @@ PLAN_SHARE_OF_LIST = {
 }
 
 
+# An account whose name starts so is an API key the owner added (catalog/api_keys.py): its
+# calls are billed at list price, not drawn from a plan's allowance.
+KEY_ACCOUNT_PREFIX = "key-"
+
+
 def has_price(model: str) -> bool:
     return model in LIST_PRICES
 
@@ -130,4 +135,7 @@ def plan_priced(response: dict, computed: Decimal) -> Decimal:
     listed = (response.get("claude_code") or {}).get("api_equivalent_cost_usd")
     if listed is None:
         return computed
+    if str(response.get("plan_account") or "").startswith(KEY_ACCOUNT_PREFIX):
+        # the call went out on an API key: the list price is what it cost
+        return Decimal(str(listed)).quantize(Decimal("0.000001"))
     return (Decimal(str(listed)) * PLAN_SHARE_OF_LIST["claude-code"]).quantize(Decimal("0.000001"))

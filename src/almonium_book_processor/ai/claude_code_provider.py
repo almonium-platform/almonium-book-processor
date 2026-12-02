@@ -17,10 +17,12 @@ from django.conf import settings
 
 from almonium_book_processor.ai.cli_calls import (
     CallFailed,
+    KeyRefused,
     every_account_paused,
     fits_schema,
     on_open_account,
 )
+from almonium_book_processor.ai.pricing import KEY_ACCOUNT_PREFIX
 
 # The CLI writes every prompt to a one-hour cache and charges that write above the input
 # price. A request here is one chapter under one prompt: almost nothing is ever read back
@@ -207,6 +209,39 @@ class ClaudeCodeProvider:
         self.workdir.mkdir(parents=True, exist_ok=True)
 
     @staticmethod
+    def _key_of(account: Path | None) -> dict[str, str]:
+        """The key of an account the owner added as an API key (catalog/api_keys.py)."""
+
+        if account is None or not account.name.startswith(KEY_ACCOUNT_PREFIX):
+            return {}
+        from almonium_book_processor.catalog import api_keys
+
+        return api_keys.environment("claude-code", account.name)
+
+    @staticmethod
+    def _count_on_key(account: Path | None, result: dict[str, Any] | None) -> None:
+        """Add what the call cost to the key's month: the provider keeps no meter to read."""
+
+        if account is None or not result or not account.name.startswith(KEY_ACCOUNT_PREFIX):
+            return
+        from almonium_book_processor.catalog import api_keys
+
+        api_keys.record_spend("claude-code", account.name, result.get("total_cost_usd"))
+
+    @staticmethod
+    def _hand_over_if_key_refused(account: Path | None, said: str) -> None:
+        """A key out of credit or not accepted is paused, and the call goes to the next account."""
+
+        if account is None or not account.name.startswith(KEY_ACCOUNT_PREFIX):
+            return
+        from almonium_book_processor.catalog import api_keys, plan_pause
+
+        if not api_keys.REFUSED.search(said):
+            return
+        plan_pause.pause("claude-code", account.name, note=api_keys.REFUSED_NOTE)
+        raise KeyRefused(f"the key {account.name} was refused: {said[:200]}")
+
+    @staticmethod
     def _cli_schema(schema: dict[str, Any]) -> str:
         """The CLI validates draft-07 shapes: no ``$schema`` and ``definitions`` for ``$defs``."""
 
@@ -282,15 +317,25 @@ class ClaudeCodeProvider:
             text=True,
             timeout=self.timeout_seconds,
             cwd=self.workdir,
-            env={**UNCACHED, "CLAUDE_CONFIG_DIR": str(account or claude_config_dir())},
+            env={
+                **UNCACHED,
+                "CLAUDE_CONFIG_DIR": str(account or claude_config_dir()),
+                **self._key_of(account),
+            },
         )
-        if completed.returncode != 0:
-            detail = (completed.stderr or completed.stdout or "").strip()[-500:]
-            raise RuntimeError(f"Claude Code exited with {completed.returncode}: {detail}")
         try:
             result = json.loads(completed.stdout)
         except json.JSONDecodeError as error:
-            raise RuntimeError("Claude Code returned output that is not JSON") from error
+            result = None
+            if completed.returncode == 0:
+                raise RuntimeError("Claude Code returned output that is not JSON") from error
+        self._count_on_key(account, result)
+        if completed.returncode != 0 or (result or {}).get("is_error"):
+            said = (result or {}).get("result") or completed.stderr or completed.stdout or ""
+            self._hand_over_if_key_refused(account, str(said))
+        if completed.returncode != 0:
+            detail = (completed.stderr or completed.stdout or "").strip()[-500:]
+            raise RuntimeError(f"Claude Code exited with {completed.returncode}: {detail}")
         usage = result.get("usage") or {}
         cache_read = usage.get("cache_read_input_tokens") or 0
         cache_write = usage.get("cache_creation_input_tokens") or 0

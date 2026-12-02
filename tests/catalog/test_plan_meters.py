@@ -76,9 +76,9 @@ def test_the_catalogue_page_shows_the_plans_this_week():
 
     page = client.get(reverse("catalog:dashboard")).content.decode()
 
-    assert "Plans this week" in page
+    assert "AI on this machine" in page
     assert "<strong>Codex</strong> <code>.codex-2</code>" in page
-    # The header carries the short form inline; the popover keeps the account.
+    # The header carries the short form inline; the dashboard entry keeps the account.
     assert 'class="plan-meter-inline">Codex-2 <span class="run-bar">' in page
     assert "12% used" in page
 
@@ -358,6 +358,8 @@ def test_elevenlabs_shows_on_dashboard_as_readonly_monthly_meter_and_skips_routi
     assert "Starter · $7.20/mo" in page
     assert "Month 0% used" in page
     assert "61\u202f806 of 62\u202f056 chars left" in page
-    assert "Wed 2 Dec" in page
+    # the saved day rolled forward to the next renewal: 2 December until then, 2 January after
+    renews = plan_meters()[1].renews_next
+    assert f"{renews:%a} {renews.day} {renews:%b}" in page
     assert "Read-only meter" in page
     assert 'name="provider" value="elevenlabs"' not in page
