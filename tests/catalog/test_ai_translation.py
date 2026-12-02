@@ -408,6 +408,48 @@ def test_translation_rejects_source_language_prose(monkeypatch, wrong_text) -> N
     assert not edition.blocks.exists()
 
 
+def test_a_quotation_in_a_third_language_is_carried_over_unchanged(monkeypatch) -> None:
+    # Quincas Borba's Italian aria, Byron's epigraphs in Le Rouge et le Noir: the same in every
+    # translation, and refused as "copied" until 3 December 2026
+    source = canonical_edition()
+    aria = "Ecco ridente in cielo già spunta la bella aurora, e tu non sorgi ancora."
+    ContentBlock.objects.create(
+        edition=source,
+        chapter=source.chapters.get(),
+        block_id="c1.p3",
+        sequence=3,
+        block_type=ContentBlock.BlockType.PARAGRAPH,
+        text=aria,
+        align_group=uuid.uuid4(),
+    )
+    edition = create_parallel_translation(
+        source_edition=source, target_language="fr", register="period-faithful", tier="quality"
+    )
+    sink: dict = {}
+    fake_provider(monkeypatch, sink)
+    ai_run = submit_translation_batch(str(edition.id), tier="quality")
+    french = (
+        "Ce fut par une lugubre nuit de novembre que je vis enfin l'accomplissement de mes "
+        "travaux, et mon cœur battait avec une anxiété qui touchait presque à l'agonie."
+    )
+    complete_translation_batch(
+        ai_run,
+        [
+            output_line(
+                sink["requests"][0]["custom_id"],
+                [
+                    translated("c1.h1", "Chapitre premier"),
+                    translated("c1.p2", french),
+                    translated("c1.p3", aria),
+                ],
+            )
+        ],
+    )
+    edition.refresh_from_db()
+    assert edition.status != Edition.Status.FAILED
+    assert edition.blocks.get(block_id="c1.p3").text == aria
+
+
 def test_translation_requires_a_canonical_source() -> None:
     source = canonical_edition()
     standalone = Edition.objects.create(

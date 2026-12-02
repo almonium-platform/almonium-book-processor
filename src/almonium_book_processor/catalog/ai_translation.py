@@ -24,7 +24,11 @@ from django.utils import timezone
 
 from almonium_book_processor.ai import gateway
 from almonium_book_processor.ai.cli_calls import spent_by
-from almonium_book_processor.ai.output_language import set_in_capitals, validate_output_language
+from almonium_book_processor.ai.output_language import (
+    reads_as,
+    set_in_capitals,
+    validate_output_language,
+)
 from almonium_book_processor.ai.seats import Seat
 from almonium_book_processor.ai.translation import (
     TRANSLATION_OUTPUT_SCHEMA,
@@ -445,12 +449,17 @@ def _validate_chapter(
                 ContentBlock.BlockType.SEPARATOR,
             }:
                 continue
-            # a block set in capitals is a name or a label, the same in both languages
+            # a block set in capitals is a name or a label, the same in both languages; a block
+            # not written in the source language (Byron's epigraphs in Le Rouge et le Noir, an
+            # Italian aria in Quincas Borba, an English poem quoted in Jenny, Saknussemm's
+            # runes) is carried over as it stands: 9 of 13 books held on 2 December 2026
+            # had been refused for that, in every language they were translated into
             if (
                 story
                 and sum(char.isalpha() for char in block.text) >= 40
                 and block.text.strip() == original.text.strip()
                 and not set_in_capitals(block.text)
+                and reads_as(original.text, source_edition.language)
             ):
                 raise ValueError(f"Block {block.block_id} was copied in the source language")
             prose.append(block.text)

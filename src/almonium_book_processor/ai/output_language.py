@@ -84,6 +84,18 @@ def set_in_capitals(text: str) -> bool:
     return bool(letters) and sum(c.isupper() for c in letters) / len(letters) >= MAX_CAPITALS_SHARE
 
 
+def reads_as(text: str, language: str) -> bool:
+    """Whether a text reads as ``language`` with confidence: a source block that does not is a
+    quotation, a cipher or a note in another tongue, and a translation may carry it unchanged."""
+
+    expected = normalize_language_code(language)
+    detected, confidence = _classify(text, expected)
+    detected = {"nb": "no", "nn": "no"}.get(detected, detected)
+    if expected in SAME_WRITTEN_PAIR and detected in SAME_WRITTEN_PAIR:
+        return True
+    return detected == expected and confidence >= 0.8
+
+
 def validate_output_language(
     texts: list[str], language: str, *, source_language: str | None = None
 ) -> None:
