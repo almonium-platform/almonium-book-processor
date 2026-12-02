@@ -401,3 +401,11 @@ def test_a_writer_on_googles_plan_stops_while_that_plan_is_paused(host):
     assert any("account paused" in line for line in done)
     writer.refresh_from_db()
     assert writer.state == "account paused" and writer.running
+
+
+def test_a_rewrite_list_is_written_over_the_older_entries(host):
+    writer = _add(account=".claude", language="en", word_list="rewrite")
+    assert "--headwords rewrite" in lexicon_writers.env_text(writer)
+    assert lexicon_writers.env_text(writer).rstrip().endswith("--rewrite-older")
+    other = _add(account=".claude", language="en", word_list="healthy")
+    assert "--rewrite-older" not in lexicon_writers.env_text(other)
