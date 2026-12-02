@@ -224,3 +224,12 @@ def test_a_request_waits_for_an_almonium_that_is_restarting(monkeypatch):
 
     assert covers.almonium("/pending", {}, pause=waits.append) == ["frankenstein"]
     assert len(attempts) == 3 and waits == [covers.RESTART_WAIT_SECONDS] * 2
+
+
+def test_no_cover_is_judged_where_the_judge_is_left_unnamed(settings):
+    settings.AI_PLANS = "codex,claude-code"
+    assert covers.judge_here() is True
+
+    settings.COVER_JUDGE = ""
+    # plans are signed in here for other work; covers come from elsewhere by sync
+    assert covers.judge_here() is False
