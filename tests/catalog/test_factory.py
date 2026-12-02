@@ -515,3 +515,92 @@ def test_opened_books_are_looked_for_in_each_environment_named(almonium, monkeyp
     assert result["started"] == edition.slug
     run = edition.pipeline_runs.get(processor_version=PRODUCTION_VERSION)
     assert run.summary["promote_to"] == "staging"
+
+
+def own_opened_book(level=None) -> Edition:
+    """A book a reader opened in this very environment: published as it arrived."""
+
+    work = Work.objects.create(slug="looking-glass-own", title="Looking-Glass", author="Carroll")
+    edition = Edition.objects.create(
+        work=work,
+        slug="looking-glass-own-en",
+        title="Looking-Glass",
+        language="en",
+        status=Edition.Status.PUBLISHED,
+        cefr_level=level,
+    )
+    SourceDownload.objects.create(
+        edition=edition,
+        external_id=uuid.uuid4(),
+        source_kind="gutenberg",
+        source_page_url="https://www.gutenberg.org/ebooks/12",
+        download_url="https://www.gutenberg.org/ebooks/12.epub3.images",
+        status=SourceDownload.Status.DOWNLOADED,
+        live=True,
+    )
+    return edition
+
+
+def test_a_book_opened_in_this_environment_is_made_where_it_is(almonium, monkeypatch, settings):
+    meters()
+    settings.FACTORY_LIVE_FROM = []
+    monkeypatch.setattr(
+        "almonium_book_processor.catalog.tasks.produce_edition.delay", lambda run_id: None
+    )
+    edition = own_opened_book()
+
+    result = factory.tick()
+
+    assert result["started"] == edition.slug
+    run = edition.pipeline_runs.get(processor_version=PRODUCTION_VERSION)
+    # nothing to pull and nowhere to promote to: it is already where its readers are
+    assert run.summary["origin"] == factory.LIVE and run.summary["promote_to"] == ""
+    assert run.summary["levels"] == ["B2", "B1"]
+
+    # tried once, it is left alone and the wanted queue is read
+    assert factory.tick()["started"] != edition.slug
+
+
+def test_the_judged_level_of_an_opened_book_is_published_without_a_person():
+    from almonium_book_processor.catalog.release_state import rated_since_arrival
+
+    edition = own_opened_book()
+    sent = PipelineRun.objects.create(
+        edition=edition,
+        stage=PipelineRun.Stage.PUBLISH,
+        status=PipelineRun.Status.SUCCEEDED,
+        processor_version="1",
+        input_hash="",
+        idempotency_key="own:publish",
+        finished_at=timezone.now(),
+        summary={"almonium_book_id": "x", "as_arrived": True},
+    )
+
+    assert rated_since_arrival(edition) is False  # still no level to show
+
+    edition.cefr_level = "B2"
+    assert rated_since_arrival(edition) is True
+
+    # published again with the level: the stand-in is gone and nothing more is due
+    PipelineRun.objects.create(
+        edition=edition,
+        stage=PipelineRun.Stage.PUBLISH,
+        status=PipelineRun.Status.SUCCEEDED,
+        processor_version="1",
+        input_hash="",
+        idempotency_key="own:publish:2",
+        finished_at=sent.finished_at + timedelta(minutes=1),
+        summary={"almonium_book_id": "x", "as_arrived": False},
+    )
+    assert rated_since_arrival(edition) is False
+
+
+def test_a_factory_for_opened_books_only_leaves_the_wanted_queue(almonium, settings):
+    meters()
+    settings.FACTORY_WANTED_QUEUE = False
+
+    result = factory.tick()
+
+    assert result["started"] is None and "opened" in result["reason"]
+    assert not SourceDownload.objects.exists()
+    assert factory.QUEUE_PATH not in [path for path, _ in almonium.posts]

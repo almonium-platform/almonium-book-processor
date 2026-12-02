@@ -4,6 +4,20 @@ Newest first, one entry per day the service changed, with the commits that
 carry the work. Measurements recorded on the day live here too; the backlog
 keeps only what is open. Cross-repository work names its repository.
 
+## 2026-12-02
+
+- Production can make the levels of the books its own readers open, without the
+  laptop (infra: a `plans` worker and a `planner` loop in production's books
+  stack, on the Codex and Claude sign-ins kept on that host).
+  `factory._take_own_opened_book` queues a production on an edition opened in
+  this environment, with nothing pulled or promoted; the ready adaptations are
+  published by the usual sweep, and the judged level replaces the stand-in by
+  itself (`release_state.rated_since_arrival`: the last publish run is marked
+  `as_arrived` and the edition has a level now). `FACTORY_WANTED_QUEUE=false`
+  keeps such a factory from the wanted queue. Tiny calls to
+  `claude-opus-5-5`, `gpt-6-astra` and `gpt-6.1-sol` answered from the books
+  image on that host; no production has run there yet.
+
 ## 2026-11-28
 
 - A ready edition is published by itself on each sync pass (on by default, a

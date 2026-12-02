@@ -95,6 +95,8 @@ def _tick() -> dict[str, Any]:
         opened = None
     if opened is not None:
         return _result(reported, busy, opened.slug, f"Started the levels of {opened.title!r}.")
+    if not settings.FACTORY_WANTED_QUEUE:
+        return _result(reported, busy, None, "Only books readers opened are made here.")
     try:
         queue = _signed_post(QUEUE_PATH, {}, failure="The wanted queue could not be read")
     except PublicationError as error:
@@ -286,7 +288,9 @@ def start(row: dict, source: dict) -> Edition:
 def start_live_levels() -> Edition | None:
     """Take one book a reader opened as it arrived, and make what it went to the shelf without.
 
-    Such a book was fetched and published where the readers are (``SourceDownload.live``),
+    A book opened in this environment comes first and is made where it is
+    (``_take_own_opened_book``). Otherwise such a book was fetched and published where the
+    readers are (``SourceDownload.live``),
     with a stand-in level and no adaptations, because nothing there may spend the plans.
     Those environments are ``FACTORY_LIVE_FROM``, asked in order; an export listing marks the book
     ``awaiting_levels``. The same edition is
@@ -298,6 +302,8 @@ def start_live_levels() -> Edition | None:
     itself, whatever came of it: a held production is a person's to look at.
     """
 
+    if (edition := _take_own_opened_book()) is not None:
+        return edition
     for name in settings.FACTORY_LIVE_FROM:
         target = promotion_target(name)
         if target is None:
@@ -310,6 +316,35 @@ def start_live_levels() -> Edition | None:
             # one environment that cannot be asked does not keep the next from being asked
             logger.warning("The factory could not take an opened book from %s: %s", name, error)
     return None
+
+
+def _take_own_opened_book() -> Edition | None:
+    """A book a reader opened in this environment, where the plans are signed in too.
+
+    Nothing is pulled or promoted: the production runs on the edition where it is, its
+    adaptations are published by the sweep that publishes every ready edition, and the judged
+    level replaces the stand-in the same way (``release_state.rated_since_arrival``).
+    """
+
+    from almonium_book_processor.catalog.production import VERSION, queue_production
+    from almonium_book_processor.catalog.promotion import awaiting_levels
+
+    opened = SourceDownload.objects.filter(live=True).values_list("edition_id", flat=True)
+    waiting = awaiting_levels(list(opened))
+    tried = set(
+        PipelineRun.objects.filter(edition_id__in=waiting, processor_version=VERSION).values_list(
+            "edition_id", flat=True
+        )
+    )
+    edition = (
+        Edition.objects.filter(id__in=waiting - tried, language__in=LANGUAGE_CODES)
+        .order_by("created_at")
+        .first()
+    )
+    if edition is None:
+        return None
+    queue_production(edition.id, list(settings.FACTORY_LEVELS), origin=LIVE)
+    return edition
 
 
 def _take_opened_book(target) -> Edition | None:

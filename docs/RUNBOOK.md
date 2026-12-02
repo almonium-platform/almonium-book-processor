@@ -163,6 +163,13 @@ Level adaptation can run on one of the owner's plans instead of the API: set
   `FACTORY_MAX_PRODUCTIONS`, never tried twice by the factory itself; the
   two environments must be at the same catalog migration or the tick logs
   why and goes on to the wanted queue.
+  A book opened in the factory's own environment is taken first and made
+  where it is (2 December 2026): production runs a `plans` worker and a
+  `planner` loop (plan meter, then factory tick, every 15 minutes) on the
+  sign-ins under `~/.local/share/almonium-factory-pilot` on the host, with
+  `FACTORY_WANTED_QUEUE=false` so it makes only opened books, one at a time
+  (`FACTORY_MAX_PRODUCTIONS=1`, every `*_WORKERS` setting 1). A books deploy
+  replaces that worker: a job cut off goes back to the queue.
   `FACTORY_ENABLED=false` (the default) says this host makes no books and
   keeps the tick from doing anything. Where it is on, the catalogue page's
   "Books under way" panel has the factory's Start and Pause (paused until

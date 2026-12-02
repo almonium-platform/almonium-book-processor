@@ -837,6 +837,7 @@ def publish_edition(edition_id: str) -> None:
     blocked = publication_blocker(edition)
     if blocked:
         raise ValueError(blocked)
+    as_arrived = publishes_as_arrived(edition)
     input_hash = publication_input_hash(edition)
     run, _ = PipelineRun.objects.get_or_create(
         idempotency_key=f"{edition.id}:{input_hash}:publish:almonium-v2",
@@ -871,7 +872,9 @@ def publish_edition(edition_id: str) -> None:
         run.status = PipelineRun.Status.SUCCEEDED
         run.progress = 100
         run.finished_at = timezone.now()
-        run.summary = {"almonium_book_id": book_id}
+        # sent with a stand-in level: once the level is judged this publication is redone by
+        # itself (release_state.publish_ready_automatically)
+        run.summary = {"almonium_book_id": book_id, "as_arrived": as_arrived}
         run.save(update_fields=["status", "progress", "finished_at", "summary", "updated_at"])
         queue_cover_choice(edition)
     except Exception as error:

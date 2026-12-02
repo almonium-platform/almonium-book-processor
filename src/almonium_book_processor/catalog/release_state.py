@@ -596,6 +596,26 @@ def set_auto_publish(on: bool, *, by: str = "") -> None:
     )
 
 
+def rated_since_arrival(edition: Edition) -> bool:
+    """Whether Almonium still shows this book's stand-in level though its level is known now.
+
+    A text fetched while its reader waited goes to the shelf with a stand-in level
+    (``tasks.publishes_as_arrived``), and its publish run says so. Once the level is judged,
+    nobody has to press anything for the product to show it.
+    """
+
+    if edition.status != Edition.Status.PUBLISHED or edition.cefr_level is None:
+        return False
+    last = (
+        edition.pipeline_runs.filter(
+            stage=PipelineRun.Stage.PUBLISH, status=PipelineRun.Status.SUCCEEDED
+        )
+        .order_by("-finished_at")
+        .first()
+    )
+    return last is not None and bool(last.summary.get("as_arrived"))
+
+
 def publish_ready_automatically() -> list[Edition]:
     """Publish here every ready public edition that passes its gates, unless switched off.
 
@@ -615,7 +635,11 @@ def publish_ready_automatically() -> list[Edition]:
     chosen: list[Edition] = []
     for edition in editions_to_publish():
         if edition.status != Edition.Status.READY:
-            continue  # a stale publication is a person's "Update in Almonium", not this sweep
+            # a stale publication is a person's "Update in Almonium", not this sweep, with one
+            # exception: a book a reader opened as it arrived, whose level has been judged since
+            if rated_since_arrival(edition):
+                chosen.append(edition)
+            continue
         if edition.id in held or edition.source_edition_id in held:
             held.add(edition.id)
             continue

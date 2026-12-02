@@ -470,6 +470,9 @@ SYNC_MAX_TRANSFERS = int(os.getenv("SYNC_MAX_TRANSFERS", "10"))
 SYNC_REMOVAL_HOLD_HOURS = int(os.getenv("SYNC_REMOVAL_HOLD_HOURS", "24"))
 # the promotion target the finished editions are published to; empty stops at the verdict
 FACTORY_PROMOTE_TO = os.getenv("FACTORY_PROMOTE_TO", "")
+# whether the factory starts books from Almonium's wanted queue; off where only the books
+# readers opened are made (production's own factory, on a small plan)
+FACTORY_WANTED_QUEUE = env_bool("FACTORY_WANTED_QUEUE", True)
 # the promotion targets whose readers' opened books (fetched live, not rated yet) this host
 # pulls, rates and promotes back, asked in this order; empty means the one the finished
 # editions go to
