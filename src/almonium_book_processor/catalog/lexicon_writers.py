@@ -334,6 +334,8 @@ def reconcile(*, runner: Runner = subprocess.run) -> list[str]:
         known.add(unit)
         env_file = config / f"lexicon-writer-{writer.id}.env"
         changed = not env_file.is_file() or env_file.read_text() != env_text(writer)
+        # given another list or language since it last ran: its "done" was for the old one
+        retargeted = changed and env_file.is_file()
         if changed:
             env_file.write_text(env_text(writer))
         state = _state(runner, unit)
@@ -342,7 +344,7 @@ def reconcile(*, runner: Runner = subprocess.run) -> list[str]:
         account_archived = key in archived
         account_paused = key in paused
         if writer.running and not account_paused and not account_archived:
-            if state == "inactive" and last == "done":
+            if state == "inactive" and last == "done" and not retargeted:
                 # the list is written: nothing to start again
                 writer.running = False
                 state = "finished"

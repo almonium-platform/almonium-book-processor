@@ -168,6 +168,24 @@ def test_a_writer_at_the_end_of_its_list_switches_itself_off(host):
     assert not writer.running and writer.state == "finished" and writer.last_line == "done"
 
 
+def test_a_finished_writer_given_another_list_starts_on_it(host):
+    writer = _add()
+    lexicon_writers.set_running(writer, True, by="editor")
+    lexicon_writers.log_path(writer.id).write_text("done\n")
+    lexicon_writers.reconcile(runner=FakeSystemd())
+    writer.refresh_from_db()
+    assert writer.state == "finished"
+
+    writer.word_list, writer.running = "es-deep", True
+    writer.save()
+    systemd = FakeSystemd()
+    lexicon_writers.reconcile(runner=systemd)
+
+    writer.refresh_from_db()
+    assert f"start almonium-lexicon-writer@{writer.id}.service" in systemd.calls
+    assert writer.running and writer.state == "active"
+
+
 def test_the_dashboard_has_the_writers_and_its_buttons_come_back_to_it(client, accounts):
     user = get_user_model().objects.create_user("staff", password="x", is_staff=True)
     client.force_login(user)
