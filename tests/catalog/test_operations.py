@@ -262,8 +262,20 @@ def test_a_writer_shows_how_much_of_its_list_is_written_and_how_deep_the_lists_g
                         "lang": "it",
                         "entries": 10,
                         "lists": [
-                            {"name": "healthy", "words": 19128, "done": 4782, "top_zipf": 4.1, "deepest_zipf": 2.0},
-                            {"name": "rewrite", "words": 3666, "done": 0, "top_zipf": 6.0, "deepest_zipf": 0.0},
+                            {
+                                "name": "healthy",
+                                "words": 19128,
+                                "done": 4782,
+                                "top_zipf": 4.1,
+                                "deepest_zipf": 2.0,
+                            },
+                            {
+                                "name": "rewrite",
+                                "words": 3666,
+                                "done": 0,
+                                "top_zipf": 6.0,
+                                "deepest_zipf": 0.0,
+                            },
                         ],
                     }
                 ],
@@ -272,11 +284,19 @@ def test_a_writer_shows_how_much_of_its_list_is_written_and_how_deep_the_lists_g
         )
     )
     settings.LEXICON_STATUS_FILE = str(status)
-    LexiconWriter.objects.create(account="antigravity-cli", language="it", word_list="healthy", model="gemini-4-neon", effort="medium")
+    LexiconWriter.objects.create(
+        account="antigravity-cli",
+        language="it",
+        word_list="healthy",
+        model="gemini-4-neon",
+        effort="medium",
+    )
 
     page = _page(client, show="entries")
 
-    assert page.count("4\u202f782 of 19\u202f128 · 25%") == 2  # the writer's row and the lists table
+    assert (
+        page.count("4\u202f782 of 19\u202f128 · 25%") == 2
+    )  # the writer's row and the lists table
     assert "0 of 3\u202f666 · 0%" in page and "4.1 → 2.0" in page and "14\u202f346" in page
 
 
