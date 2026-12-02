@@ -98,9 +98,35 @@ def markers(editions: list[Edition]) -> dict[Any, datetime]:
     """The last change of each edition, as cheaply as it can be read: a save, a revision, an
     artifact. A fingerprint computed at the same marker is still good."""
 
+    from django.db.models import Max
+
+    from almonium_book_processor.catalog import models
     from almonium_book_processor.catalog.release_state import _local_changed_at
 
-    return _local_changed_at(editions)
+    changed = _local_changed_at(editions)
+    ids = [edition.id for edition in editions]
+    # the fingerprint covers these too (promotion.EDITION_TABLES): a finished review run, a
+    # finding applied or a sign-off changed it without moving the marker, so the stored
+    # fingerprint went stale and a book in step was pushed again on every pass (2 December 2026)
+    for model, column in (
+        (models.PipelineRun, "edition_id"),
+        (models.TextQualityFinding, "edition_id"),
+        (models.QAWarning, "edition_id"),
+        (models.ReviewDecision, "edition_id"),
+        (models.GlossNote, "edition_id"),
+        (models.AlignmentGroupReview, "target_edition_id"),
+        (models.ChapterAlignment, "target_edition_id"),
+        (models.BlockAlignment, "target_edition_id"),
+    ):
+        for row in (
+            model.objects.filter(**{f"{column}__in": ids})
+            .values(column)
+            .annotate(last=Max("updated_at"))
+        ):
+            edition_id, last = row[column], row["last"]
+            if last and (edition_id not in changed or last > changed[edition_id]):
+                changed[edition_id] = last
+    return changed
 
 
 def fingerprints(editions: list[Edition], *, budget_seconds: float = 0) -> dict[Any, dict]:

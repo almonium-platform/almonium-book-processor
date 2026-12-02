@@ -337,6 +337,23 @@ def test_a_book_still_in_production_here_is_pushed_once_its_production_ends(peer
     assert peer.pushed == ["being-made-en"]
 
 
+def test_a_sign_off_changes_the_fingerprint_on_the_next_pass(settings):
+    """A sign-off (or a finished review run, a finding applied) is in the fingerprint but did
+    not move the change marker: the stored fingerprint went stale and a book already in step
+    was pushed again on every pass."""
+
+    from almonium_book_processor.catalog.models import ReviewDecision
+
+    book = build_edition(slug="signed-en", status=Edition.Status.PUBLISHED)
+    before = sync.fingerprints([book], budget_seconds=60)[book.id]["fingerprint"]
+    ReviewDecision.objects.create(edition=book, notes="Signed off.")
+
+    after = sync.fingerprints([book], budget_seconds=60)[book.id]["fingerprint"]
+
+    assert after != before
+    assert after == sync.compute_fingerprint(book)
+
+
 def test_a_change_on_both_sides_is_flagged_and_nothing_is_overwritten(peer):
     edition = build_edition(slug="both-en", status=Edition.Status.PUBLISHED)
     ours = sync.compute_fingerprint(edition)
