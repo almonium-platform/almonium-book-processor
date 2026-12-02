@@ -205,9 +205,12 @@ def plan_meters(*, include_archived: bool = False) -> list[PlanMeter]:
 
     key_budgets = api_keys.budgets()
     since = timezone.now() - IN_USE_WITHIN
+    recent = AIRun.objects.filter(updated_at__gte=since).exclude(plan_account="")
+    # the dictionary's writers ask through the gateway like any step (purpose lexicon_…), on
+    # whichever account it opens: their calls say which accounts the entries are using
+    of_entries = recent.filter(model_configuration__purpose__startswith="lexicon")
     on_books = set(
-        AIRun.objects.filter(updated_at__gte=since)
-        .exclude(plan_account="")
+        recent.exclude(model_configuration__purpose__startswith="lexicon")
         .values_list("model_configuration__provider", "plan_account")
         .distinct()
     )
@@ -218,7 +221,9 @@ def plan_meters(*, include_archived: bool = False) -> list[PlanMeter]:
     )
     from almonium_book_processor.catalog.lexicon_writers import provider_of
 
-    on_entries = {
+    on_entries = set(
+        of_entries.values_list("model_configuration__provider", "plan_account").distinct()
+    ) | {
         (provider_of(account), account)
         for account in LexiconWriter.objects.filter(running=True, state="active").values_list(
             "account", flat=True

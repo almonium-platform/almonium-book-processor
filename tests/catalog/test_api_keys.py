@@ -238,3 +238,21 @@ def test_no_key_form_where_the_provider_has_no_cli(admin_client, settings):
     settings.AI_PLANS = ""
     html = admin_client.get(reverse("catalog:dashboard")).content.decode()
     assert "AI on this machine" in html and "Add an API key" not in html
+
+
+def test_the_prompt_cache_is_off_unless_the_request_keeps_it(tmp_path, monkeypatch):
+    monkeypatch.delenv("DISABLE_PROMPT_CACHING", raising=False)
+    seen = []
+
+    def runner(command, **kwargs):
+        seen.append(kwargs["env"].get("DISABLE_PROMPT_CACHING"))
+        return answered()
+
+    provider = ClaudeCodeProvider(
+        model="claude-opus-5-5", accounts=lambda: [tmp_path / "claude-main"], runner=runner
+    )
+    provider.respond(BODY)
+    # an entry writer sends the same rules with every word: its requests keep the cache
+    provider.respond({**BODY, "prompt_cache": True})
+
+    assert seen == ["1", None]

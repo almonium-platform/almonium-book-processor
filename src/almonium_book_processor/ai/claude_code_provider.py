@@ -28,6 +28,9 @@ from almonium_book_processor.ai.pricing import KEY_ACCOUNT_PREFIX
 # price. A request here is one chapter under one prompt: almost nothing is ever read back
 # (a tenth of the input on 102 audit calls), so the cache only costs. With it off the same
 # Opus call came to USD 0.045 instead of USD 0.070.
+# A caller whose every request repeats one long set of instructions is the other case: the
+# dictionary's writers read nineteen thousand tokens back from the cache on each word, a third
+# of what the word would cost without it. Such a request says ``prompt_cache`` and keeps it.
 UNCACHED = {**os.environ, "DISABLE_PROMPT_CACHING": "1"}
 
 EVERY_ACCOUNT_PAUSED = every_account_paused("Claude")
@@ -318,7 +321,7 @@ class ClaudeCodeProvider:
             timeout=self.timeout_seconds,
             cwd=self.workdir,
             env={
-                **UNCACHED,
+                **(os.environ if body.get("prompt_cache") else UNCACHED),
                 "CLAUDE_CONFIG_DIR": str(account or claude_config_dir()),
                 **self._key_of(account),
             },

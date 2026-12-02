@@ -1,7 +1,10 @@
 """The dictionary's entry writers, started and paused from the Operations page.
 
-An entry writer is the backend's ``scripts/lexicon_research/claude_code_writer.py`` on one Claude
-account, for one language, from one headword list (``LexiconWriter``). The page only records what
+An entry writer is the backend's ``scripts/lexicon_research/claude_code_writer.py`` for one
+language, from one headword list (``LexiconWriter``). Since 3 December 2026 a writer makes its
+calls through this processor's gateway (``manage.py ask``), which chooses the account: the
+writer's ``account`` only names it on the page and sets nothing a call uses, and a provider
+switched off on the dashboard stops its writers too. The page only records what
 the owner wants; the web container cannot start anything on the host. A timer on the host runs
 ``manage.py lexicon_writers --reconcile`` every minute, and ``reconcile`` makes the host
 match the page: each writer that is on runs as the systemd user service

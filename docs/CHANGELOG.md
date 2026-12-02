@@ -21,6 +21,16 @@ keeps only what is open. Cross-repository work names its repository.
   `SECRET_KEY` and listed by its last four characters. New dependency:
   `cryptography`. Measured: with an empty Claude folder and a key that has no
   credit, the CLI answered `Credit balance is too low` as JSON, cost 0.
+- The dictionary's writers ask through the gateway (backend:
+  `claude_code_writer.py`, `seat_writer.py --for-dictionary`), so the gateway
+  chooses their account and a provider switched off stops them. A request
+  may say `prompt_cache` to keep Claude's prompt cache on
+  (`outside_calls._body`, `ClaudeCodeProvider._ask`): a writer reads 19,287
+  tokens of its rules back from the cache on each word, about a third of the
+  word's cost without it. Measured: two entries written this way on the
+  laptop, cache read as before. An account's "in use: entries" now comes from
+  those calls (`plan_meters`, purposes beginning `lexicon`). Writers already
+  running keep calling their own account until they are restarted.
 - `COVER_JUDGE` left empty means no cover is judged in that environment.
   Production set it so (infra): with plans named there on 2 December it
   queued 98 cover judgements the laptop had made already; 17 ran before the

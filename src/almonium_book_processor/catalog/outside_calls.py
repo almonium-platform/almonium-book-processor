@@ -115,6 +115,9 @@ def _body(request: dict[str, Any], seat: Seat, search: bool) -> dict[str, Any]:
         },
         **({"tools": [{"type": "web_search"}]} if search else {}),
         **({"images": request["images"]} if request.get("images") else {}),
+        # a caller that sends the same long instructions with every request (an entry writer's
+        # rules, fifteen thousand tokens a word) has the provider keep them cached
+        **({"prompt_cache": True} if request.get("prompt_cache") else {}),
     }
 
 

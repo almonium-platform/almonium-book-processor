@@ -15,7 +15,9 @@ class Command(BaseCommand):
         '{"seat": "antigravity:gemini-4-carbon:medium" (a seat or a bare model; a codex seat may '
         'end in ":search"), "purpose": "lexicon_review_rule", "caller": "review_v4", '
         '"instructions": "...", "input": "...", "schema": {...} (left out, a codex seat answers '
-        'in prose), "salt": "" (to ask the same thing again on purpose), "images": ["/abs/a.jpg"] '
+        'in prose), "salt": "" (to ask the same thing again on purpose), "prompt_cache": true (the '
+        "instructions are the same for many requests: have a claude-code seat cache them), "
+        '"images": ["/abs/a.jpg"] '
         "(up to eight files a claude-code seat reads before it answers)}. The answer is one JSON "
         'object on the last line of standard output: {"status": "completed", "text", "cached", '
         '"usage", "cost_usd", "plan_account"} with exit 0; {"status": "held", "reason"} with '
