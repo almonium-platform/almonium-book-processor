@@ -9,6 +9,8 @@
 #
 # The dump is written uncompressed (-Z0): restic compresses and deduplicates by content, and a
 # compressed dump looks entirely new every night. Unchanged tables then cost nothing to send.
+# After each backup the size of both repositories in the bucket is written where the dashboard
+# reads it (media/_ops/backups.json, catalog/backups.py).
 #
 # Credentials: ~/.config/almonium/backup.env (KEY=value, mode 600) holds B2_ACCOUNT_ID,
 # B2_ACCOUNT_KEY, RESTIC_REPOSITORY and RESTIC_PASSWORD. The B2 key and the restic password are
@@ -17,6 +19,7 @@
 #   ./laptop-backup              one backup now
 #   ./laptop-backup snapshots    list what the repository holds
 #   ./laptop-backup restore DIR  restore the latest snapshot into DIR
+#   ./laptop-backup sizes        only measure the repositories again for the dashboard
 #   ./plan-service install-backup   the daily timer
 set -euo pipefail
 
@@ -24,11 +27,20 @@ repo="$(cd "$(dirname "$0")" && pwd)"
 config="${XDG_CONFIG_HOME:-$HOME/.config}/almonium/backup.env"
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/almonium-backup"
 restic_image=restic/restic:0.18.1
+# the server's repository in the same bucket (almonium-infra db_backup_defaults.b2.prefix)
+server_repository=b2:oci-db-backup:almonium-postgres
 # what the database's history is worth keeping for: a bad edit or a lost book is noticed late
 keep=(--keep-daily 7 --keep-weekly 4 --keep-monthly 12)
 
 [ -r "$config" ] || { echo "Missing $config (see the header of $0)." >&2; exit 1; }
 mkdir -p "$cache/restic" "$cache/dump"
+cd "$repo"
+
+# the app's files live in a Compose volume, not in ./media (an older local copy, kept as well)
+web="$(docker compose ps -q web)"
+[ -n "$web" ] || { echo "The books web container is not running." >&2; exit 1; }
+media_volume="$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/app/media"}}{{.Name}}{{end}}{{end}}' "$web")"
+[ -n "$media_volume" ] || { echo "Found no media volume on the web container." >&2; exit 1; }
 
 restic() {
   docker run --rm -i \
@@ -36,12 +48,33 @@ restic() {
     --hostname almonium-laptop \
     -v "$cache/restic:/root/.cache/restic" \
     -v "$cache/dump:/backup/dump:ro" \
-    -v "$repo/media:/backup/media:ro" \
+    -v "$media_volume:/backup/media:ro" \
+    -v "$repo/media:/backup/repo-media:ro" \
     "$restic_image" "$@"
+}
+
+sizes() {
+  local laptop server
+  laptop="$(restic stats --mode raw-data --json)"
+  laptop_latest="$(restic snapshots --json --latest 1 --tag books-laptop)"
+  server="$(restic -r "$server_repository" stats --mode raw-data --json)"
+  server_latest="$(restic -r "$server_repository" snapshots --json --latest 1)"
+  jq -n \
+    --arg measured_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    --argjson laptop "$laptop" --argjson laptop_latest "$laptop_latest" \
+    --argjson server "$server" --argjson server_latest "$server_latest" \
+    '{measured_at: $measured_at, repositories: [
+      {name: "laptop", label: "Laptop books database and sources", stats: $laptop,
+       latest: ($laptop_latest | max_by(.time) | .time)},
+      {name: "server", label: "Server databases (production books, backend, others)",
+       stats: $server, latest: ($server_latest | max_by(.time) | .time)}
+    ]}' |
+    docker compose exec -T web sh -c 'mkdir -p /app/media/_ops && cat > /app/media/_ops/backups.json.part && mv /app/media/_ops/backups.json.part /app/media/_ops/backups.json'
 }
 
 case "${1:-}" in
   snapshots) restic snapshots; exit ;;
+  sizes) sizes; exit ;;
   restore)
     target="${2:?name the directory to restore into}"
     mkdir -p "$target"
@@ -50,10 +83,9 @@ case "${1:-}" in
     exit
     ;;
   "") ;;
-  *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
 
-cd "$repo"
 if ! docker compose ps --status running --services | grep -qx postgres; then
   echo "The books database container is not running; nothing to dump." >&2
   exit 1
@@ -66,5 +98,7 @@ docker compose exec -T postgres pg_dump -U almonium_books -d almonium_books -Fc 
 mv "$dump.part" "$dump"
 
 restic cat config >/dev/null 2>&1 || restic init
-restic backup --tag books-laptop /backup/dump /backup/media
+restic backup --tag books-laptop /backup/dump /backup/media /backup/repo-media
 restic forget --prune --tag books-laptop "${keep[@]}"
+# the dashboard's numbers are a convenience: a failure to measure does not fail the backup
+sizes || echo "Could not measure the repositories for the dashboard." >&2

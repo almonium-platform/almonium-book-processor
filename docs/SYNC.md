@@ -140,9 +140,19 @@ Production's books database is dumped daily at about 03:20 UTC and kept in Backb
 backed up, and neither deployed environment's media directory is: a purged book's source file
 comes back only from another environment's copy, which is what the removal hold is for.
 
-The laptop's books database and its `media/` are backed up once a day since 3 December 2026
+The laptop's books database and its media (the Compose volume the app writes, and the older
+`./media` beside it) are backed up once a day since 3 December 2026
 (`laptop-backup`, timer `./plan-service install-backup`, 13:00 or when the laptop is next on),
 to the restic repository `b2:oci-db-backup:almonium-books-laptop`: 7 daily, 4 weekly and 12
 monthly snapshots. The credentials sit in `~/.config/almonium/backup.env`, outside the
 repository. `./laptop-backup snapshots` lists them and `./laptop-backup restore DIR` brings the
-latest back (`pg_restore` the dump into a fresh database).
+latest back (`pg_restore` the dump into a fresh database). After each run the job measures both
+repositories in the bucket, its own and the server's, and the dashboard's **Backups** panel shows
+what they take of B2's free 10 GB and what storage above it would cost ($6.95 per TB a month;
+`catalog/backups.py`); `./laptop-backup sizes` measures again without a backup.
+
+The two repositories overlap: production's books database holds the published library, which
+the laptop's dump holds too, and restic deduplicates only inside one repository. That costs
+about a gigabyte and buys two copies that each restore on their own, with their own keys to
+retention: the server's keeps three months because of the promise to deleted accounts, the
+laptop's a year.

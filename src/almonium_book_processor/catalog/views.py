@@ -19,7 +19,7 @@ from django.views.decorators.http import require_POST
 
 from almonium_book_processor import __version__
 from almonium_book_processor.ai import gateway
-from almonium_book_processor.catalog import difficulty_notes
+from almonium_book_processor.catalog import backups, difficulty_notes
 from almonium_book_processor.catalog.adaptation import (
     PILOT_VERSIONS,
     pilot_context,
@@ -148,6 +148,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
             "alignment": alignment_overview(),
             "sync": _promotion_sync_context(request),
             "peer_sync": _peer_sync_context(),
+            "backups": backups.status(),
             **_entries_context(),
         },
     )

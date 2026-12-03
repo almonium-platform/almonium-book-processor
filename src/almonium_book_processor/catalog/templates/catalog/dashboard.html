@@ -180,6 +180,26 @@
     {% endif %}
   </details>
   {% endif %}
+  {% if backups %}
+  <details class="book-queue" id="backups"{% if backups.attention %} open{% endif %}>
+    <summary class="book-queue-head">
+      <span class="book-queue-count"><strong>Backups</strong></span>
+      <span class="status{% if backups.attention %} status-review{% else %} status-succeeded{% endif %}">{{ backups.stored }} of the free {{ backups.free }}</span>
+      <span class="book-queue-tick" title="Measured {{ backups.measured_at|date:'j F H:i' }} by the laptop's backup job">{{ backups.percent_of_free }}% of Backblaze B2's free storage{% if backups.monthly_usd %} · about ${{ backups.monthly_usd }} a month above it{% endif %}{% if backups.stale %} · measured {{ backups.measured_at|timesince }} ago{% endif %}</span>
+    </summary>
+    <div class="sync-peer">
+    <div class="sync-list">
+      {% for row in backups.repositories %}
+      <div class="sync-row{% if row.stale %} sync-row-failed{% endif %}">
+        <span class="sync-slug sync-title">{{ row.label }}</span>
+        <span class="sync-what">{{ row.stored }} stored ({{ row.uncompressed }} before compression) · {{ row.snapshots }} snapshot{{ row.snapshots|pluralize }} · {% if row.latest %}latest {{ row.latest|date:"j M H:i" }}{% if row.stale %}, over a day and a half ago{% endif %}{% else %}none yet{% endif %}</span>
+      </div>
+      {% endfor %}
+    </div>
+    </div>
+    <div class="book-queue-actions"><small class="muted">Two restic repositories in one bucket: the laptop's holds its books database and sources (daily), the server's its databases (nightly). Each stays restorable on its own.</small></div>
+  </details>
+  {% endif %}
   {% if sync.targets or sync.publish_total or sync.publish_queued %}
   <details class="book-queue" id="sync"{% if sync.has_pull or sync.has_error %} open{% endif %}>
     <summary class="book-queue-head">
