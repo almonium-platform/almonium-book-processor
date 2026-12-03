@@ -25,7 +25,7 @@ unless it says so.
 
 The dashboard entry "AI on this machine" lists what this environment can call
 itself: the plan accounts signed in with a CLI here and the API keys added
-here. The laptop, staging and production each show their own.
+here. The laptop and production each show their own.
 
 - Each provider has one switch. **Off** pauses every account of it
   (`plan_pause.SWITCHED_OFF`); **In order** spends the list top down;
@@ -223,7 +223,7 @@ Level adaptation can run on one of the owner's plans instead of the API: set
   finished editions are promoted and published to `FACTORY_PROMOTE_TO`.
   Before the wanted queue (28 November 2026) the tick asks
   each target named in `FACTORY_LIVE_FROM` in turn (comma-separated names,
-  `prod,staging` on the owner's host; `FACTORY_PROMOTE_TO` when unset) for
+  `prod` on the owner's host; `FACTORY_PROMOTE_TO` when unset) for
   its export listing and takes the first edition
   marked `awaiting_levels`: a book a reader opened as it arrived, on the
   shelf there with a stand-in level. It is pulled here, a production of
@@ -442,18 +442,17 @@ The promote run's summary line says what happened and its error why not
 
 ## Sync and backups
 
-The published library is kept in step between the laptop, staging and production every 15
-minutes (`docs/SYNC.md`); the top bar shows how it stands. A conflict waits on the dashboard's
+The published library is kept in step between the laptop and production every 15
+minutes (`docs/SYNC.md`; paused since 3 December 2026); the top bar shows how it stands. A conflict waits on the dashboard's
 **Sync between environments** panel for a person; a removal waits a day before it reaches the
 other copies, and **Keep the other copies** on the Removed books page stops it. To see what a
 pass would do without moving anything: `./plan-manage sync_peers --dry-run`.
 
 Backups (checked 28 November 2026): production's books database is dumped daily at about
 03:20 UTC to Backblaze B2 (7 daily, 4 weekly, 3 monthly; `ssh oci 'sudo journalctl -u
-db-backup.service -n 50'`). Staging's database is not backed up, and neither environment's
-media directory is, so an uploaded source file exists only in the environments that hold the
-edition. The laptop's database is not backed up either; what it published comes back from
-production by sync, what it never published does not.
+db-backup.service -n 50'`). Production's media directory is not, so an uploaded source file
+exists only where the edition is held. The laptop's database and media are backed up daily
+since 3 December 2026 (`laptop-backup`, docs/SYNC.md, Backups).
 
 ## After a text correction
 

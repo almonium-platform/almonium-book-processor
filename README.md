@@ -109,9 +109,8 @@ installs only `.[dev]`, never downloads models and never calls paid APIs.
 
 ## Environments
 
-Only production needs the full catalogue. Staging has its own small logical
-database so migrations and processing experiments cannot damage production;
-keep it empty or load only representative editions. The databases share the
+Only production runs a deployed processor: since 3 December 2026 staging's
+backend reads books from production's, so there is one library on the server. The databases share the
 existing PostgreSQL server, so this isolation does not mean another database
 server or a second manually maintained catalogue.
 
@@ -121,7 +120,7 @@ An uploaded EPUB or TEI XML file is deliberately retained after it has been
 normalised. It is the provenance record for the edition and allows a book to be
 reprocessed with a fixed importer, a new processor version, or a later review
 decision. The database stores the relative file name and SHA-256; the file
-itself is stored under `MEDIA_ROOT/sources/`. In production and staging,
+itself is stored under `MEDIA_ROOT/sources/`. In production,
 `../almonium-infra` mounts a persistent host directory into both the web and
 worker containers. Removal is one audited operation described under *Removing
 a book* below: a purge destroys the source file together with the text and
@@ -204,7 +203,7 @@ difficulty analysis (`docs/CHAPTER_ANALYSIS.md`), block-for-block machine
 translation with a title page and chapter descriptions in the target language,
 same-language CEFR adaptation with a fidelity audit and a per-book floor found
 from evidence (`docs/ADAPTATION_PILOT.md`), and offline sentence alignment for
-parallel reading. Finished editions move to staging and production as
+parallel reading. Finished editions move to production as
 promotion bundles (`docs/PROMOTION.md`), never by reprocessing.
 
 Premium user imports take the reverse route: the Almonium backend enforces the
@@ -363,16 +362,16 @@ UUID on every read. SSH is for operations and debugging, not application access.
 
 ## Deployment
 
-Production is `studio.almonium.com` (`books.almonium.com`, its name until 4 December
-2026, still answers) and staging is `staging.books.almonium.com`. CI builds an immutable ARM64 image and delegates
+The hostname is `studio.almonium.com` (`books.almonium.com`, its name until 4 December
+2026, still answers). CI builds an immutable ARM64 image and delegates
 deployment to `../almonium-infra`, where PostgreSQL/PgBouncer, RabbitMQ,
 Traefik/Porkbun TLS, persistent media, and blue/green web and worker containers
 are configured.
 
-Both hostnames are routed. A push to `develop` deploys staging and, unless
-`PROD_FOLLOWS_STAGING` is off, production behind it; `prod-pipeline.yaml` is
-the manual path for re-deploying a known digest. Editions reach staging and
-production as promotion bundles (`docs/PROMOTION.md`), never by reprocessing.
+A push to `develop` deploys production while the repository variable
+`PROD_FOLLOWS_STAGING` is `true` (the name is older than the decision to drop
+staging); `prod-pipeline.yaml` is also the manual path for re-deploying a
+known digest. Editions reach production as promotion bundles (`docs/PROMOTION.md`), never by reprocessing.
 
 Infrastructure vault values must be populated before the first deployment.
 Never commit `.env`, provider keys, Django secrets, or database credentials.

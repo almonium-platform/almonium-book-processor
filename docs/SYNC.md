@@ -1,5 +1,11 @@
 # Sync between environments
 
+**One deployed library since 3 December 2026.** The owner removed the staging book processor:
+staging's backend reads books from production's (`https://books.almonium.com/api/v1`), so
+there is one library on the server instead of two copies of everything. The laptop's only peer
+is production (`SYNC_PEERS=prod`, promotion target `prod`). What follows describes the sync as
+it ran with both; the staging rows no longer apply.
+
 **Paused since 3 December 2026.** The laptop's timer is stopped and disabled
 (`systemctl --user disable --now almonium-sync.timer`) until the sync is rebuilt. Every pass
 since that morning pushed the same ten editions to both peers and nothing else: the stored
@@ -122,10 +128,10 @@ laptop only; on staging and production it stays off.
 
 | Setting | Laptop | Staging | Production |
 |---|---|---|---|
-| `SYNC_PEERS` | `staging,prod` | `prod` | `staging` |
+| `SYNC_PEERS` | `prod` (was `staging,prod`) | removed | none |
 | `SYNC_PUSH` | `true` | `false` | `false` |
 | `SYNC_SOURCE` | `true` | `false` | `false` |
-| promotion targets | staging, prod | prod | staging |
+| promotion targets | prod | removed | none |
 
 The laptop runs the pass on a user timer: `./plan-service install-sync`. The timer runs the
 command in Compose so it can read and write the same book media as the web and worker.

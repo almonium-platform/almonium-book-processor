@@ -1,10 +1,14 @@
 name: Deploy Books to Production
 
-# Production normally follows staging from the staging pipeline. This is the manual path:
-# re-deploy a known digest to roll back, or build the current `develop` head while
-# PROD_FOLLOWS_STAGING is off.
+# Every push to `develop` builds and deploys production while the repository variable
+# PROD_FOLLOWS_STAGING is `true`; set it to anything else to hold pushes back. There is no
+# staging processor since 3 December 2026 (staging's backend reads production's books), and the
+# variable keeps its older name. Dispatched by hand, this re-deploys a known digest to roll back
+# or builds the current `develop` head while pushes are held.
 
 on:
+  push:
+    branches: [develop]
   workflow_dispatch:
     inputs:
       image_digest:
@@ -18,6 +22,7 @@ permissions:
 
 jobs:
   run-pipeline:
+    if: github.event_name == 'workflow_dispatch' || vars.PROD_FOLLOWS_STAGING == 'true'
     uses: ./.github/workflows/reusable-build-and-deploy.yaml
     with:
       environment_name: prod

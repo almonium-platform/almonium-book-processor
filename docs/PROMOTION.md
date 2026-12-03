@@ -107,9 +107,9 @@ infrastructure vaults and never on a page:
   without its token is not offered.
 
 The tokens live in `almonium-infra` under `books.promotion_secrets` in the
-shared vault, one per environment. Staging is deployed with production as a
-target and production with staging, so the two can sync with each other
-(`docs/SYNC.md`). A laptop's `.env` carries the tokens of both. The promotion token is deliberately not the publisher secret: that
+shared vault, one per environment. Since 3 December 2026 production is the only
+deployed processor (staging's backend reads books from it), so it has no
+target, and a laptop's `.env` names production alone. The promotion token is deliberately not the publisher secret: that
 one guards what the product API may do on its processor, and it would
 otherwise have to be copied to every machine that promotes.
 
@@ -121,8 +121,8 @@ which has no public host. So a laptop pulls instead, with the same token it
 already pushes with:
 
 ```bash
-docker compose exec web python manage.py pull_edition_bundle staging --all
-docker compose exec web python manage.py pull_edition_bundle staging <slug> [<slug>...]
+docker compose exec web python manage.py pull_edition_bundle prod --all
+docker compose exec web python manage.py pull_edition_bundle prod <slug> [<slug>...]
 ```
 
 The command asks `GET /api/v1/internal/promotions/exports/` what the target
@@ -136,11 +136,11 @@ kept, a local edition with the same id is overwritten, the AI ledger and
 publication state stay where they were. `--publish` queues the local product
 API's publication afterwards and `--save DIR` keeps the zips.
 
-Staging never learns the laptop exists: the token guards reads the way it
+Production never learns the laptop exists: the token guards reads the way it
 guards writes, and both only ever cover public, reviewed editions.
 
 This is also how a laptop is re-seeded after its Docker volumes are lost:
-anything that reached staging comes back with `--all`; only work that was
+anything that reached production comes back with `--all`; only work that was
 never promoted is gone.
 
 ## Manual transfer

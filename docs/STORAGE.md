@@ -73,7 +73,7 @@ server would have to reach the laptop, and production writes its own rows into t
    given, and a pass sends what the other side lacks. An original goes once whatever number of
    editions are made from it, an edited chapter sends that chapter, and "the same content
    fingerprints differently" cannot happen, because nobody recomputes a name. Production is the
-   one place readers read from; staging receives the same pieces.
+   one deployed library: staging's backend reads books from it (owner, 3 December 2026).
 4. **Back up what was paid for.** Done on 3 December 2026: the laptop's database and sources go
    to B2 daily (`laptop-backup`), the server's dumps are uncompressed so restic deduplicates
    them, and the dashboard shows what the bucket holds (docs/SYNC.md, Backups).
@@ -85,6 +85,7 @@ server would have to reach the laptop, and production writes its own rows into t
 | Backups of the laptop, the server's dumps deduplicated, the dashboard panel | done, 3 December 2026 |
 | Sync paused | done, 3 December 2026 |
 | `prune_artifacts`, run on the laptop: 398,898 rows, 1.47 GB of payload; the table from 4.0 to 1.6 GB, the database from 9.1 to 6.7 GB; 140 sampled reader responses identical before and after | done, 3 December 2026 |
-| The same prune on staging and production, after their next deploy | to do |
+| Staging's book processor removed; staging's backend reads production's | owner's decision, 3 December 2026; the infra side with the backend URL |
+| The same prune on production, after its next deploy | to do |
 | Alignments by chapter, reader copy apart | to do; a migration with a destructive rebuild (pre-launch) |
 | The sync rebuilt on named pieces, and turned back on | to do |
