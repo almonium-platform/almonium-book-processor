@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Back the laptop's library up to Backblaze B2: the books database and the uploaded sources.
+#
+# The laptop is where every book is made, so its database is the only full record of what was
+# paid for: unpublished editions, the production history, the AI ledger and the models'
+# answers. Production's own database is dumped nightly on the server (almonium-infra
+# db-backup); this is the laptop's copy, in a restic repository of its own in the same bucket
+# (b2:oci-db-backup:almonium-books-laptop), so the server's pruning never reaches it.
+#
+# The dump is written uncompressed (-Z0): restic compresses and deduplicates by content, and a
+# compressed dump looks entirely new every night. Unchanged tables then cost nothing to send.
+#
+# Credentials: ~/.config/almonium/backup.env (KEY=value, mode 600) holds B2_ACCOUNT_ID,
+# B2_ACCOUNT_KEY, RESTIC_REPOSITORY and RESTIC_PASSWORD. The B2 key and the restic password are
+# the ones in almonium-infra's DB vault (db_backup); never commit them.
+#
+#   ./laptop-backup              one backup now
+#   ./laptop-backup snapshots    list what the repository holds
+#   ./laptop-backup restore DIR  restore the latest snapshot into DIR
+#   ./plan-service install-backup   the daily timer
+set -euo pipefail
+
+repo="$(cd "$(dirname "$0")" && pwd)"
+config="${XDG_CONFIG_HOME:-$HOME/.config}/almonium/backup.env"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/almonium-backup"
+restic_image=restic/restic:0.18.1
+# what the database's history is worth keeping for: a bad edit or a lost book is noticed late
+keep=(--keep-daily 7 --keep-weekly 4 --keep-monthly 12)
+
+[ -r "$config" ] || { echo "Missing $config (see the header of $0)." >&2; exit 1; }
+mkdir -p "$cache/restic" "$cache/dump"
+
+restic() {
+  docker run --rm -i \
+    --env-file "$config" \
+    --hostname almonium-laptop \
+    -v "$cache/restic:/root/.cache/restic" \
+    -v "$cache/dump:/backup/dump:ro" \
+    -v "$repo/media:/backup/media:ro" \
+    "$restic_image" "$@"
+}
+
+case "${1:-}" in
+  snapshots) restic snapshots; exit ;;
+  restore)
+    target="${2:?name the directory to restore into}"
+    mkdir -p "$target"
+    docker run --rm --env-file "$config" -v "$cache/restic:/root/.cache/restic" \
+      -v "$(cd "$target" && pwd):/restore" "$restic_image" restore latest --target /restore
+    exit
+    ;;
+  "") ;;
+  *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac
+
+cd "$repo"
+if ! docker compose ps --status running --services | grep -qx postgres; then
+  echo "The books database container is not running; nothing to dump." >&2
+  exit 1
+fi
+
+dump="$cache/dump/almonium_books.dump"
+# a fresh file, renamed into place only once pg_dump succeeded: a failed dump never replaces
+# the last good one, and restic never reads half a file
+docker compose exec -T postgres pg_dump -U almonium_books -d almonium_books -Fc -Z0 > "$dump.part"
+mv "$dump.part" "$dump"
+
+restic cat config >/dev/null 2>&1 || restic init
+restic backup --tag books-laptop /backup/dump /backup/media
+restic forget --prune --tag books-laptop "${keep[@]}"

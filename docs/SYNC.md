@@ -1,5 +1,17 @@
 # Sync between environments
 
+**Paused since 3 December 2026.** The laptop's timer is stopped and disabled
+(`systemctl --user disable --now almonium-sync.timer`) until the sync is rebuilt. Every pass
+since that morning pushed the same ten editions to both peers and nothing else: the stored
+fingerprint of an edition goes stale when a row it covers is changed by a bulk update that
+leaves `updated_at` alone (an artifact retired at 19:59 while the marker read 19:49), so after
+each push the laptop's own stored fingerprint differed from the agreement it had just recorded
+and the edition was pushed again. The ten transfers a pass allows went to those ten every time,
+and the 17 editions production lacked never had a turn. Each such push also carried the
+original's whole family of sentence alignments (40 MB of Dracula's 48 MB bundle). Production
+held 533 of the laptop's 549 published editions when it stopped. Turn it back on with
+`systemctl --user enable --now almonium-sync.timer` only after the rebuild.
+
 The laptop, staging and production each hold the published library, and each is precious:
 the laptop is where books are made and it can die with its disk, production is where readers
 open books as they arrive. There is no single source of truth. Every 15 minutes each
@@ -125,5 +137,12 @@ edition published on the laptop and missing on a peer goes to that peer and is p
 
 Production's books database is dumped daily at about 03:20 UTC and kept in Backblaze B2 for
 7 days, 4 weeks and 3 months (almonium-infra `README.md`, PostgreSQL backups). Staging's is not
-backed up, and neither environment's media directory is: a purged book's source file comes
-back only from another environment's copy, which is what the removal hold is for.
+backed up, and neither deployed environment's media directory is: a purged book's source file
+comes back only from another environment's copy, which is what the removal hold is for.
+
+The laptop's books database and its `media/` are backed up once a day since 3 December 2026
+(`laptop-backup`, timer `./plan-service install-backup`, 13:00 or when the laptop is next on),
+to the restic repository `b2:oci-db-backup:almonium-books-laptop`: 7 daily, 4 weekly and 12
+monthly snapshots. The credentials sit in `~/.config/almonium/backup.env`, outside the
+repository. `./laptop-backup snapshots` lists them and `./laptop-backup restore DIR` brings the
+latest back (`pg_restore` the dump into a fresh database).
