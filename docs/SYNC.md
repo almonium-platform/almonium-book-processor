@@ -10,7 +10,8 @@ and the edition was pushed again. The ten transfers a pass allows went to those 
 and the 17 editions production lacked never had a turn. Each such push also carried the
 original's whole family of sentence alignments (40 MB of Dracula's 48 MB bundle). Production
 held 533 of the laptop's 549 published editions when it stopped. Turn it back on with
-`systemctl --user enable --now almonium-sync.timer` only after the rebuild.
+`systemctl --user enable --now almonium-sync.timer` only after the rebuild, which
+docs/STORAGE.md describes.
 
 The laptop, staging and production each hold the published library, and each is precious:
 the laptop is where books are made and it can die with its disk, production is where readers
