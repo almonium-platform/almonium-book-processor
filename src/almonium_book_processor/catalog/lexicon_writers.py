@@ -407,6 +407,54 @@ def reconcile(*, runner: Runner = subprocess.run) -> list[str]:
     return done
 
 
+def desired() -> list[dict]:
+    """What the page wants of each writer, for a host that cannot run this code itself.
+
+    On the owner's machine ``reconcile`` runs on the host and acts. A deployed processor lives
+    in containers and its host has no Django: there a small host program (infra:
+    ``services/lexicon/reconcile-writers``) reads this list through ``docker exec``, makes
+    systemd match it, and hands back what it found to ``record``. ``run`` is the page's switch
+    with the account's pause and archive applied, as in ``reconcile``.
+    """
+
+    from almonium_book_processor.catalog.models import PlanAccountPause
+    from almonium_book_processor.catalog.plan_pause import archived_accounts
+
+    paused = set(PlanAccountPause.objects.values_list("provider", "account"))
+    archived = archived_accounts()
+    wanted = []
+    for writer in LexiconWriter.objects.order_by("id"):
+        key = (provider_of(writer.account), writer.account)
+        held = "account archived" if key in archived else "account paused" if key in paused else ""
+        wanted.append(
+            {
+                "id": writer.id,
+                "run": bool(writer.running and not held),
+                "held": held if writer.running else "",
+                "env": env_text(writer),
+            }
+        )
+    return wanted
+
+
+def record(found: list[dict]) -> int:
+    """Keep what the host found of each writer: its state, its last line, a list it finished."""
+
+    kept = 0
+    for one in found:
+        writer = LexiconWriter.objects.filter(id=one.get("id")).first()
+        if writer is None:
+            continue
+        if one.get("finished"):
+            writer.running = False
+        writer.state = str(one.get("state") or "")[:40]
+        writer.last_line = str(one.get("last_line") or "")[:300]
+        writer.checked_at = timezone.now()
+        writer.save(update_fields=["running", "state", "last_line", "checked_at", "updated_at"])
+        kept += 1
+    return kept
+
+
 def _target_env() -> dict[str, str]:
     """Read host-side target URLs and secrets from ~/.config/almonium/lexicon-targets.env."""
 

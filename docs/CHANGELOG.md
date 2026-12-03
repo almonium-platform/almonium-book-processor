@@ -43,6 +43,11 @@ keeps only what is open. Cross-repository work names its repository.
   `LEXICON_GATEWAY_URL` (empty by default) puts that address in a writer's
   environment file; setting it restarts the running writers, so it is left
   off until the owner turns it on.
+- A deployed processor's host can run writers: `manage.py lexicon_writers
+  --desired` prints what the Entries page wants of each writer and `--report`
+  takes what the host found (`lexicon_writers.desired`, `record`). Infra's
+  host program reads one and writes the other every two minutes, since the
+  containers cannot start anything on the host.
 - `COVER_JUDGE` left empty means no cover is judged in that environment.
   Production set it so (infra): with plans named there on 2 December it
   queued 98 cover judgements the laptop had made already; 17 ran before the

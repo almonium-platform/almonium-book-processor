@@ -1,11 +1,18 @@
 """Run on the host every minute: make the entry writers match the Operations page.
 
 ./plan-manage lexicon_writers --reconcile
+
+A deployed processor's host has no Django. Its own program asks this command, in the web
+container, what the page wants (``--desired``: JSON on standard output) and tells it what it
+found (``--report``: JSON on standard input).
 """
+
+import json
+import sys
 
 from django.core.management.base import BaseCommand
 
-from almonium_book_processor.catalog.lexicon_writers import reconcile
+from almonium_book_processor.catalog.lexicon_writers import desired, reconcile, record
 
 
 class Command(BaseCommand):
@@ -16,8 +23,16 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--reconcile", action="store_true", help="Act on the host.")
+        parser.add_argument("--desired", action="store_true", help="Print what the page wants.")
+        parser.add_argument("--report", action="store_true", help="Read what the host found.")
 
     def handle(self, *args, **options):
+        if options["desired"]:
+            self.stdout.write(json.dumps(desired()))
+            return
+        if options["report"]:
+            self.stdout.write(f"{record(json.loads(sys.stdin.read()))} writers recorded")
+            return
         if not options["reconcile"]:
             self.stdout.write("Nothing done; pass --reconcile on the host that writes the entries.")
             return

@@ -427,3 +427,45 @@ def test_a_rewrite_list_is_written_over_the_older_entries(host):
     assert lexicon_writers.env_text(writer).rstrip().endswith("--rewrite-older")
     other = _add(account=".claude", language="en", word_list="healthy")
     assert "--rewrite-older" not in lexicon_writers.env_text(other)
+
+
+def test_a_host_without_this_code_is_told_what_the_page_wants_and_says_what_it_found(
+    accounts, settings, monkeypatch
+):
+    import io
+    import json
+
+    from django.core.management import call_command
+
+    from almonium_book_processor.catalog.models import PlanAccountPause
+
+    monkeypatch.setenv("ALMONIUM_BOOKS_PUBLISHER_SECRET", "s3cret")
+    settings.LEXICON_GATEWAY_URL = "https://books.test/api/v1"
+    on = _add(language="en")
+    off = _add(language="de")
+    held = _add(language="fr", account=".claude")
+    LexiconWriter.objects.filter(id__in=[on.id, held.id]).update(running=True)
+    PlanAccountPause.objects.create(provider="claude-code", account=".claude")
+
+    out = io.StringIO()
+    call_command("lexicon_writers", "--desired", stdout=out)
+    wanted = {one["id"]: one for one in json.loads(out.getvalue())}
+
+    assert wanted[on.id]["run"] and not wanted[off.id]["run"]
+    assert not wanted[held.id]["run"] and wanted[held.id]["held"] == "account paused"
+    # the writer's file tells it where the running gateway is
+    assert "ALMONIUM_GATEWAY_URL=https://books.test/api/v1" in wanted[on.id]["env"]
+    assert "--langs en" in wanted[on.id]["env"]
+
+    found = [
+        {"id": on.id, "state": "active", "last_line": "cc-claude-opus-5-5-v4 en earn 1 lexemes"},
+        {"id": held.id, "state": "finished", "last_line": "done", "finished": True},
+        {"id": 999_999, "state": "active"},
+    ]
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(found)))
+    call_command("lexicon_writers", "--report", stdout=io.StringIO())
+
+    on.refresh_from_db()
+    held.refresh_from_db()
+    assert on.state == "active" and on.last_line.endswith("1 lexemes") and on.checked_at
+    assert held.state == "finished" and not held.running
