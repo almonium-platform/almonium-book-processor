@@ -45,6 +45,14 @@ here. The laptop, staging and production each show their own.
   `python manage.py shell -c "from almonium_book_processor.catalog import api_keys; print(api_keys.environment('claude-code', 'key-<name>'))"`
   on that environment. If `SECRET_KEY` changes, stored keys cannot be read:
   remove them and add them again.
+- **Entries reach the staging and production backends from the Oracle host,
+  by themselves.** Its timer `almonium-lexicon-publish.timer` (infra,
+  `ansible/files/lexicon/publish-entries`) ingests and publishes what is new
+  every 15 minutes, staging first, and each pass shows under Entries on
+  production's dashboard. A "Publish" pressed there sends everything. Do not
+  publish to staging or production from the laptop any more: the sense ids
+  are the host's (`~/lexicon/data/out/lexicon-s4`), and a second machine
+  would give rewritten senses other ids. The laptop publishes to `local`.
 - **Single questions have their own lane where `ASK_QUEUE` is set.**
   Production sets `ASK_QUEUE=asks` and runs the container
   `almonium_books_asks_prod_<slot>` for it: one process when idle, up to four

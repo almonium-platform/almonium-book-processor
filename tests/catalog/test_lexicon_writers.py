@@ -469,3 +469,46 @@ def test_a_host_without_this_code_is_told_what_the_page_wants_and_says_what_it_f
     held.refresh_from_db()
     assert on.state == "active" and on.last_line.endswith("1 lexemes") and on.checked_at
     assert held.state == "finished" and not held.running
+
+
+@pytest.mark.django_db
+def test_a_host_without_this_code_runs_the_publish_passes_and_says_how_each_went():
+    from almonium_book_processor.catalog.models import LexiconPublishRun
+
+    asked = lexicon_writers.request_publish(target="staging", languages="en,de", by="owner")
+    lexicon_writers.request_publish(target="local", by="owner")  # the laptop's own, not a host's
+
+    assert lexicon_writers.publishes_wanted() == [
+        {"id": asked.id, "target": "staging", "languages": "en,de"}
+    ]
+
+    lexicon_writers.record_publish({"id": asked.id, "status": "running"})
+    asked.refresh_from_db()
+    assert asked.status == "running" and asked.started_at and asked.finished_at is None
+    assert lexicon_writers.publishes_wanted() == []
+
+    lexicon_writers.record_publish(
+        {
+            "id": asked.id,
+            "status": "failed",
+            "accepted": 40,
+            "rejected": 2,
+            "last_line": "40 accepted, 2 rejected",
+        }
+    )
+    asked.refresh_from_db()
+    assert (asked.status, asked.accepted, asked.rejected) == ("failed", 40, 2)
+    assert asked.finished_at
+
+    # a pass the host's timer started by itself gets a row of its own
+    own = lexicon_writers.record_publish({"target": "prod", "status": "succeeded", "accepted": 12})
+    row = LexiconPublishRun.objects.get(id=own)
+    assert (row.target, row.status, row.accepted, row.requested_by) == (
+        "prod",
+        "succeeded",
+        12,
+        "the host's timer",
+    )
+
+    with pytest.raises(ValueError):
+        lexicon_writers.record_publish({"target": "prod", "status": "queued"})

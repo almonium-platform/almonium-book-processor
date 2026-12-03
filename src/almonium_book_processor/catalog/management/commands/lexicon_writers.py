@@ -4,7 +4,9 @@
 
 A deployed processor's host has no Django. Its own program asks this command, in the web
 container, what the page wants (``--desired``: JSON on standard output) and tells it what it
-found (``--report``: JSON on standard input).
+found (``--report``: JSON on standard input). The same for the publish passes to the backends:
+``--publishes-wanted`` prints the ones asked for on the page, ``--publish-report`` reads how one
+went and prints the id of its row.
 """
 
 import json
@@ -12,7 +14,13 @@ import sys
 
 from django.core.management.base import BaseCommand
 
-from almonium_book_processor.catalog.lexicon_writers import desired, reconcile, record
+from almonium_book_processor.catalog.lexicon_writers import (
+    desired,
+    publishes_wanted,
+    reconcile,
+    record,
+    record_publish,
+)
 
 
 class Command(BaseCommand):
@@ -25,6 +33,8 @@ class Command(BaseCommand):
         parser.add_argument("--reconcile", action="store_true", help="Act on the host.")
         parser.add_argument("--desired", action="store_true", help="Print what the page wants.")
         parser.add_argument("--report", action="store_true", help="Read what the host found.")
+        parser.add_argument("--publishes-wanted", action="store_true", help="Print queued passes.")
+        parser.add_argument("--publish-report", action="store_true", help="Read how a pass went.")
 
     def handle(self, *args, **options):
         if options["desired"]:
@@ -32,6 +42,12 @@ class Command(BaseCommand):
             return
         if options["report"]:
             self.stdout.write(f"{record(json.loads(sys.stdin.read()))} writers recorded")
+            return
+        if options["publishes_wanted"]:
+            self.stdout.write(json.dumps(publishes_wanted()))
+            return
+        if options["publish_report"]:
+            self.stdout.write(str(record_publish(json.loads(sys.stdin.read()))))
             return
         if not options["reconcile"]:
             self.stdout.write("Nothing done; pass --reconcile on the host that writes the entries.")

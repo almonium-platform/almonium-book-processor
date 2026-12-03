@@ -43,6 +43,12 @@ keeps only what is open. Cross-repository work names its repository.
   `LEXICON_GATEWAY_URL` (empty by default) puts that address in a writer's
   environment file; setting it restarts the running writers, so it is left
   off until the owner turns it on.
+- A deployed processor's host can run the dictionary's publish passes:
+  `manage.py lexicon_writers --publishes-wanted` prints the ones asked for on
+  the page and `--publish-report` records how one went, or a pass the host's
+  timer started by itself (`lexicon_writers.publishes_wanted`,
+  `record_publish`). The Oracle host publishes new entries to staging and
+  production every quarter of an hour this way.
 - `ASK_QUEUE` names a queue of its own for single questions from outside
   (`answer_outside_request`), so a dictionary word does not wait behind a
   book job on `plans`. Production sets `asks`, served by its own container,

@@ -455,6 +455,57 @@ def record(found: list[dict]) -> int:
     return kept
 
 
+def publishes_wanted() -> list[dict]:
+    """The publish passes asked for on the page and not yet run, oldest first.
+
+    For a host that cannot run this code (see ``desired``): its program runs ingest and the
+    publish itself and says how each went through ``record_publish``.
+    """
+
+    queued = LexiconPublishRun.objects.filter(status=LexiconPublishRun.Status.QUEUED)
+    return [
+        {"id": run.id, "target": run.target, "languages": run.languages}
+        for run in queued.order_by("created_at")
+        if run.target != LexiconPublishRun.Target.LOCAL
+    ]
+
+
+def record_publish(found: dict) -> int:
+    """Keep how a publish pass on the host stands; the id of its row.
+
+    With an ``id`` it is a pass the page asked for. Without one the host started it itself (its
+    timer, after new entries arrived) and a row is made, so the page shows every pass.
+    """
+
+    status = str(found.get("status") or "")
+    if status not in (
+        LexiconPublishRun.Status.RUNNING,
+        LexiconPublishRun.Status.SUCCEEDED,
+        LexiconPublishRun.Status.FAILED,
+    ):
+        raise ValueError(f"A pass on the host is running, succeeded or failed, not {status!r}.")
+    run = LexiconPublishRun.objects.filter(id=found.get("id")).first() if found.get("id") else None
+    if run is None:
+        target = str(found.get("target") or "")
+        if target not in PUBLISH_TARGETS:
+            raise ValueError(f"Choose one of: {', '.join(PUBLISH_TARGETS)}.")
+        run = LexiconPublishRun(
+            target=target,
+            languages=str(found.get("languages") or "")[:40],
+            requested_by=str(found.get("by") or "the host's timer")[:150],
+        )
+    now = timezone.now()
+    run.status = status
+    run.started_at = run.started_at or now
+    run.finished_at = None if status == LexiconPublishRun.Status.RUNNING else now
+    run.accepted = int(found.get("accepted") or 0)
+    run.rejected = int(found.get("rejected") or 0)
+    run.last_line = str(found.get("last_line") or "")[:300]
+    run.error = str(found.get("error") or "")[:1000]
+    run.save()
+    return run.id
+
+
 def _target_env() -> dict[str, str]:
     """Read host-side target URLs and secrets from ~/.config/almonium/lexicon-targets.env."""
 
