@@ -31,7 +31,7 @@ from almonium_book_processor.catalog.models import LexiconPublishRun, LexiconWri
 LANGUAGES = ("en", "de", "fr", "es", "it", "pt")
 VOICED_LANGUAGES = ("en", "de", "fr", "es")
 PUBLISH_TARGETS = tuple(LexiconPublishRun.Target.values)
-# the dictionary service as local Compose runs it; no backend holds a dictionary since 3 December 2026
+# the dictionary service as local Compose runs it: no backend holds a dictionary any more
 DEFAULT_LOCAL_BACKEND_URL = "http://localhost:9996/v1"
 MODELS = ("claude-opus-5-5", "claude-fable-5-2")
 # Google's plan has one login a machine (ai/antigravity_provider.ACCOUNT) and serves, beside
