@@ -150,8 +150,12 @@ def set_running(writer: LexiconWriter, running: bool, *, by: str) -> None:
 def request_publish(*, target: str, languages: str = "", by: str = "") -> LexiconPublishRun:
     """Queue an ingest + publish pass to ``target`` for the host timer to pick up."""
 
-    if target not in PUBLISH_TARGETS:
-        raise ValueError(f"Choose one of: {', '.join(PUBLISH_TARGETS)}.")
+    offered = publish_targets()
+    if target not in offered:
+        raise ValueError(
+            f"This machine publishes to {', '.join(offered) or 'no backend'}; "
+            "staging and production are filled from the Oracle host."
+        )
     cleaned_langs = [lang.strip() for lang in languages.split(",") if lang.strip()]
     bad = [lang for lang in cleaned_langs if lang not in LANGUAGES]
     if bad:
@@ -168,9 +172,18 @@ def request_publish(*, target: str, languages: str = "", by: str = "") -> Lexico
     )
 
 
+def publish_targets() -> tuple[str, ...]:
+    """The backends this machine's page publishes to (``LEXICON_PUBLISH_TARGETS``)."""
+
+    return tuple(name for name in PUBLISH_TARGETS if name in settings.LEXICON_PUBLISH_TARGETS)
+
+
 def publish_summary() -> dict:
     """Latest publish run per target, plus whether staging succeeded more recently than prod."""
 
+    offered = publish_targets()
+    if not offered:
+        return {}
     latest = {}
     for target in PUBLISH_TARGETS:
         latest[target] = LexiconPublishRun.objects.filter(target=target).first()
@@ -194,8 +207,10 @@ def publish_summary() -> dict:
                     in (LexiconPublishRun.Status.QUEUED, LexiconPublishRun.Status.RUNNING)
                 ),
             }
-            for target in PUBLISH_TARGETS
+            for target in offered
         ],
+        # the host's timer publishes what is new by itself; a press sends everything again
+        "automatic": "local" not in offered,
         "staging_ok": staging_ok,
         "staging_ahead": staging_ahead,
     }

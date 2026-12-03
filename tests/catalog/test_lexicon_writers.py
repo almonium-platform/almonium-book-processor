@@ -11,6 +11,14 @@ from django.urls import reverse
 from almonium_book_processor.catalog import lexicon_writers
 from almonium_book_processor.catalog.models import LexiconWriter
 
+
+@pytest.fixture(autouse=True)
+def every_backend_offered(settings):
+    """These tests are of the passes themselves; which backends a machine offers has its own."""
+
+    settings.LEXICON_PUBLISH_TARGETS = ["local", "staging", "prod"]
+
+
 pytestmark = pytest.mark.django_db
 
 
@@ -512,3 +520,20 @@ def test_a_host_without_this_code_runs_the_publish_passes_and_says_how_each_went
 
     with pytest.raises(ValueError):
         lexicon_writers.record_publish({"target": "prod", "status": "queued"})
+
+
+@pytest.mark.django_db
+def test_a_machine_offers_only_the_backends_it_is_to_fill(settings):
+    settings.LEXICON_PUBLISH_TARGETS = ["local"]  # the owner's machine
+    assert [t["name"] for t in lexicon_writers.publish_summary()["targets"]] == ["local"]
+    assert lexicon_writers.publish_summary()["automatic"] is False
+    with pytest.raises(ValueError, match="filled from the Oracle host"):
+        lexicon_writers.request_publish(target="prod", by="owner")
+
+    settings.LEXICON_PUBLISH_TARGETS = ["staging", "prod"]  # production's page
+    summary = lexicon_writers.publish_summary()
+    assert [t["name"] for t in summary["targets"]] == ["staging", "prod"]
+    assert summary["automatic"] is True
+
+    settings.LEXICON_PUBLISH_TARGETS = []  # staging's page: nothing to press
+    assert lexicon_writers.publish_summary() == {}

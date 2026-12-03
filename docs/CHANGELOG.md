@@ -43,6 +43,10 @@ keeps only what is open. Cross-repository work names its repository.
   `LEXICON_GATEWAY_URL` (empty by default) puts that address in a writer's
   environment file; setting it restarts the running writers, so it is left
   off until the owner turns it on.
+- `LEXICON_PUBLISH_TARGETS` names the backends a machine's Entries page
+  publishes to: `local` by default (the laptop no longer offers staging and
+  production), `staging,prod` on production, where a press sends everything
+  again and the bar says the server publishes by itself, none on staging.
 - A deployed processor's host can run the dictionary's publish passes:
   `manage.py lexicon_writers --publishes-wanted` prints the ones asked for on
   the page and `--publish-report` records how one went, or a pass the host's

@@ -49,10 +49,11 @@ here. The laptop, staging and production each show their own.
   by themselves.** Its timer `almonium-lexicon-publish.timer` (infra,
   `ansible/files/lexicon/publish-entries`) ingests and publishes what is new
   every 15 minutes, staging first, and each pass shows under Entries on
-  production's dashboard. A "Publish" pressed there sends everything. Do not
-  publish to staging or production from the laptop any more: the sense ids
-  are the host's (`~/lexicon/data/out/lexicon-s4`), and a second machine
-  would give rewritten senses other ids. The laptop publishes to `local`.
+  production's dashboard. "Send everything again" there does that. The
+  laptop's page offers `local` only (`LEXICON_PUBLISH_TARGETS`), so that one
+  place decides what staging and production hold. The clean entries with
+  the sense ids (`out/lexicon-s4`) are in the data repository since
+  3 December 2026 and reach every machine with the sync.
 - **Single questions have their own lane where `ASK_QUEUE` is set.**
   Production sets `ASK_QUEUE=asks` and runs the container
   `almonium_books_asks_prod_<slot>` for it: one process when idle, up to four

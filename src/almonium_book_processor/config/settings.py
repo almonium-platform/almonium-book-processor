@@ -323,6 +323,15 @@ ASK_QUEUE = os.getenv("ASK_QUEUE", "").strip() or PLAN_QUEUE
 # Where a dictionary writer on this machine reaches this processor's API (lexicon_writers.py).
 # Empty, a writer starts ``manage.py ask`` for each word as before.
 LEXICON_GATEWAY_URL = os.getenv("LEXICON_GATEWAY_URL", "")
+# The backends this machine's Entries page may publish the dictionary to. The owner's machine
+# fills its local backend; the Oracle host fills staging and production by itself every quarter
+# of an hour (infra: files/lexicon/publish-entries), and production's page sets "staging,prod"
+# so that a press there sends everything again. Empty, the page shows no publish bar.
+LEXICON_PUBLISH_TARGETS = [
+    name.strip()
+    for name in os.getenv("LEXICON_PUBLISH_TARGETS", "local").split(",")
+    if name.strip()
+]
 
 
 def plan_task_routes(*seat_settings: str, plans: str = "") -> dict[str, dict[str, str]]:
