@@ -66,6 +66,26 @@
       <button class="button button-small">Add writer</button>
     </form>
 
+    {% if entries.repair %}
+    <details class="ops-list-meters"{% if entries.repair.missing %} open{% endif %}>
+      <summary>Broken entries: {{ entries.repair.found }} found, {% if entries.repair.missing %}<span class="ops-error">{{ entries.repair.missing|length }} word{{ entries.repair.missing|length|pluralize }} not in the dictionary</span>{% else %}every word in the dictionary{% endif %} <small class="muted">(checked {{ entries.repair.updated_at|timesince }} ago · ${{ entries.repair.cost_usd|floatformat:2 }} spent on mending)</small></summary>
+      <p class="muted">A written entry the schema does not allow is mended by a rule, then by a small call for the broken places, then by writing the word again once. Until it is mended the word is kept out of what is published.</p>
+      <ul class="plain">
+        {% for outcome in entries.repair.outcomes %}<li>{{ outcome.count }} {{ outcome.label }}</li>{% endfor %}
+      </ul>
+      {% if entries.repair.missing %}
+      <table class="ops-table">
+        <thead><tr><th>Word</th><th>Written by</th><th>Stands</th><th>What is wrong</th></tr></thead>
+        <tbody>
+          {% for word in entries.repair.missing %}
+          <tr><td>{{ word.language|upper }} <strong>{{ word.headword }}</strong></td><td>{{ word.writer }}</td><td>{{ word.state }}</td><td class="muted">{{ word.why }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+    </details>
+    {% endif %}
+
     {% if lexicon_publish %}
     <div class="ops-publish-bar">
       <form method="post" action="{% url 'catalog:lexicon-publish' %}" class="ops-writer-form">

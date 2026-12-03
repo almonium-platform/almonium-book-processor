@@ -43,6 +43,11 @@ keeps only what is open. Cross-repository work names its repository.
   `LEXICON_GATEWAY_URL` (empty by default) puts that address in a writer's
   environment file; setting it restarts the running writers, so it is left
   off until the owner turns it on.
+- The Entries section shows what became of the written entries the schema does
+  not allow ("Broken entries"): how many a rule mended, how many a small call
+  amended, how many were written again, and each word that is not in the
+  dictionary with what is wrong with it. The numbers are the backend's
+  `repair_v4.py`, carried in the status file (`lexicon_status._repair`).
 - `LEXICON_PUBLISH_TARGETS` names the backends a machine's Entries page
   publishes to: `local` by default (the laptop no longer offers staging and
   production), `staging,prod` on production, where a press sends everything

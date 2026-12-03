@@ -92,6 +92,7 @@ def lexicon_status() -> dict | None:
         for key in ("entries", "rejected", "last_day", "queue_left", "to_mend", "failed")
     }
     return {
+        "repair": _repair(raw.get("repair")),
         "built_at": built,
         "stale": built is None or timezone.now() - built > STALE,
         "queue": raw.get("queue", ""),
@@ -104,6 +105,49 @@ def lexicon_status() -> dict | None:
         "list_names": sorted(
             {name for names in (raw.get("lists") or {}).values() for name in names}
         ),
+    }
+
+
+# the outcomes of the backend's repair_v4.py, in the order a reader wants them
+REPAIR_OUTCOMES = (
+    ("mended by a rule", "mended by a rule, free"),
+    ("amended", "amended by a small call"),
+    ("rewritten", "written again"),
+    ("another writer's entry stands", "left: another writer has the word"),
+    ("waiting", "waiting for a call"),
+    ("given up", "given up"),
+)
+
+
+def _repair(raw: dict | None) -> dict | None:
+    """What became of the written entries the schema does not allow, for the Entries section.
+
+    ``missing`` are the words that are not in the dictionary because of it: waiting for a paid
+    call, or given up after a rewrite that was broken too.
+    """
+
+    if not isinstance(raw, dict):
+        return None
+    total = raw.get("total") or {}
+    return {
+        "updated_at": parse_datetime(raw.get("updated_at") or ""),
+        "outcomes": [
+            {"label": label, "count": total[name]}
+            for name, label in REPAIR_OUTCOMES
+            if total.get(name)
+        ],
+        "found": sum(total.values()),
+        "cost_usd": raw.get("cost_usd") or 0,
+        "missing": [
+            {
+                "language": word.get("language", ""),
+                "headword": word.get("headword", ""),
+                "state": word.get("state", ""),
+                "writer": writer_label(word.get("writer", "")),
+                "why": word.get("why", ""),
+            }
+            for word in raw.get("not in the dictionary") or []
+        ],
     }
 
 

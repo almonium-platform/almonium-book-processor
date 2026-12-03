@@ -45,6 +45,13 @@ here. The laptop, staging and production each show their own.
   `python manage.py shell -c "from almonium_book_processor.catalog import api_keys; print(api_keys.environment('claude-code', 'key-<name>'))"`
   on that environment. If `SECRET_KEY` changes, stored keys cannot be read:
   remove them and add them again.
+- **A broken entry is mended on the laptop, by itself.** Its timer
+  `almonium-lexicon-repair.timer` (backend,
+  `scripts/lexicon_research/systemd/`) runs `repair_v4.py --mend 20` every ten
+  minutes: a rule first, then a call of under a cent for the broken places,
+  then one rewrite, 100 calls a day at most. "Broken entries" under Entries
+  shows the outcome and the words still out. Run that timer on one machine
+  only. The backend's `docs/LEXICON.md`, "Broken entries", has the rest.
 - **Entries reach the staging and production backends from the Oracle host,
   by themselves.** Its timer `almonium-lexicon-publish.timer` (infra,
   `ansible/files/lexicon/publish-entries`) ingests and publishes what is new

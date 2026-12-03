@@ -300,6 +300,42 @@ def test_a_writer_shows_how_much_of_its_list_is_written_and_how_deep_the_lists_g
     assert "0 of 3\u202f666 · 0%" in page and "4.1 → 2.0" in page and "14\u202f346" in page
 
 
+def test_the_entries_tab_shows_what_became_of_the_broken_entries(client, staff, settings, tmp_path):
+    import json
+
+    status = tmp_path / "status.json"
+    status.write_text(
+        json.dumps(
+            {
+                "built_at": timezone.now().isoformat(),
+                "languages": [],
+                "writers": [],
+                "repair": {
+                    "updated_at": timezone.now().isoformat(),
+                    "total": {"mended by a rule": 481, "amended": 11, "given up": 1},
+                    "cost_usd": 0.023,
+                    "not in the dictionary": [
+                        {
+                            "language": "en",
+                            "headword": "mzee",
+                            "writer": "codex-gpt-6.1-sol-high-v4",
+                            "state": "given up",
+                            "why": "/lexemes/0: 'pronunciations' is a required property",
+                        }
+                    ],
+                },
+            }
+        )
+    )
+    settings.LEXICON_STATUS_FILE = str(status)
+
+    page = _page(client, show="entries")
+
+    assert "Broken entries: 493 found" in page and "1 word not in the dictionary" in page
+    assert "481 mended by a rule, free" in page and "11 amended by a small call" in page
+    assert "mzee" in page and "given up" in page and "$0.02 spent on mending" in page
+
+
 def test_the_entries_tab_says_where_the_status_comes_from_when_there_is_none(
     client, staff, settings
 ):
