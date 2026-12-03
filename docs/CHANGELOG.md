@@ -43,6 +43,11 @@ keeps only what is open. Cross-repository work names its repository.
   `LEXICON_GATEWAY_URL` (empty by default) puts that address in a writer's
   environment file; setting it restarts the running writers, so it is left
   off until the owner turns it on.
+- `ASK_QUEUE` names a queue of its own for single questions from outside
+  (`answer_outside_request`), so a dictionary word does not wait behind a
+  book job on `plans`. Production sets `asks`, served by its own container,
+  one to four processes as the queue grows. Unset, the plan workers answer
+  them as before (the laptop).
 - A deployed processor's host can run writers: `manage.py lexicon_writers
   --desired` prints what the Entries page wants of each writer and `--report`
   takes what the host found (`lexicon_writers.desired`, `record`). Infra's

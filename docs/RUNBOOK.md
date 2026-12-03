@@ -45,6 +45,12 @@ here. The laptop, staging and production each show their own.
   `python manage.py shell -c "from almonium_book_processor.catalog import api_keys; print(api_keys.environment('claude-code', 'key-<name>'))"`
   on that environment. If `SECRET_KEY` changes, stored keys cannot be read:
   remove them and add them again.
+- **Single questions have their own lane where `ASK_QUEUE` is set.**
+  Production sets `ASK_QUEUE=asks` and runs the container
+  `almonium_books_asks_prod_<slot>` for it: one process when idle, up to four
+  as questions queue, 4 GB at most (infra's `app-compose.yaml.j2`; the cap is
+  `--autoscale=4,1`). A book job on `plans` no longer delays a dictionary
+  word. The switches of "AI on this machine" govern both lanes.
 - **Writers and the running workers.** A dictionary writer asks through the
   gateway. With `LEXICON_GATEWAY_URL` empty it starts `./plan-manage ask` for
   every word. Set to this processor's API (`http://localhost:8000/api/v1` on

@@ -76,3 +76,23 @@ def test_the_step_routed_names_are_real_tasks():
     for names, _ in STEP_TASKS:
         for name in names:
             assert getattr(tasks, name).name == f"almonium_book_processor.catalog.tasks.{name}"
+
+
+def test_a_single_question_goes_to_the_plan_workers_unless_a_queue_is_named_for_it():
+    import subprocess
+    import sys
+
+    read = (
+        "from almonium_book_processor.config import settings as s;"
+        "print(s.CELERY_TASK_ROUTES['almonium_book_processor.catalog.tasks.answer_outside_request']['queue'])"
+    )
+
+    def queue(named):
+        import os
+
+        env = {**os.environ, "ASK_QUEUE": named}
+        done = subprocess.run([sys.executable, "-c", read], env=env, capture_output=True, text=True)
+        return done.stdout.strip()
+
+    assert queue("") == PLAN_QUEUE
+    assert queue("asks") == "asks"
