@@ -66,6 +66,9 @@
       <button class="button button-small">Add writer</button>
     </form>
 
+    {% if entries.machines %}
+    <p class="muted">Written on: {% for machine in entries.machines %}{{ machine.name }} {{ machine.count }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+    {% endif %}
     {% if entries.repair %}
     <details class="ops-list-meters"{% if entries.repair.missing %} open{% endif %}>
       <summary>Broken entries: {{ entries.repair.found }} found, {% if entries.repair.missing %}<span class="ops-error">{{ entries.repair.missing|length }} word{{ entries.repair.missing|length|pluralize }} not in the dictionary</span>{% else %}every word in the dictionary{% endif %} <small class="muted">(checked {{ entries.repair.updated_at|timesince }} ago · ${{ entries.repair.cost_usd|floatformat:2 }} spent on mending)</small></summary>

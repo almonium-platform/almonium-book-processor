@@ -308,7 +308,10 @@ def test_the_entries_tab_shows_what_became_of_the_broken_entries(client, staff, 
         json.dumps(
             {
                 "built_at": timezone.now().isoformat(),
-                "languages": [],
+                "languages": [
+                    {"lang": "en", "by_machine": {"yoga": 40, "almonium": 12}},
+                    {"lang": "de", "by_machine": {"yoga": 2}},
+                ],
                 "writers": [],
                 "repair": {
                     "updated_at": timezone.now().isoformat(),
@@ -333,6 +336,7 @@ def test_the_entries_tab_shows_what_became_of_the_broken_entries(client, staff, 
 
     assert "Broken entries: 493 found" in page and "1 word not in the dictionary" in page
     assert "481 mended by a rule, free" in page and "11 amended by a small call" in page
+    assert "Written on: the laptop 42 · the Oracle server 12" in page
     assert "mzee" in page and "given up" in page and "$0.02 spent on mending" in page
 
 

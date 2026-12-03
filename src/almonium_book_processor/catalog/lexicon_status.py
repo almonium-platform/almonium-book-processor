@@ -91,7 +91,16 @@ def lexicon_status() -> dict | None:
         key: sum(row.get(key) or 0 for row in raw.get("languages", []))
         for key in ("entries", "rejected", "last_day", "queue_left", "to_mend", "failed")
     }
+    machines: dict[str, int] = {}
+    for row in raw.get("languages", []):
+        for machine, count in (row.get("by_machine") or {}).items():
+            machines[machine] = machines.get(machine, 0) + count
     return {
+        # where the entries were written: the machine each record names
+        "machines": [
+            {"name": MACHINE_NAMES.get(machine, machine), "count": count}
+            for machine, count in sorted(machines.items(), key=lambda pair: -pair[1])
+        ],
         "repair": _repair(raw.get("repair")),
         "built_at": built,
         "stale": built is None or timezone.now() - built > STALE,
@@ -107,6 +116,9 @@ def lexicon_status() -> dict | None:
         ),
     }
 
+
+# the host names the writers record (written_on), as the page says them
+MACHINE_NAMES = {"yoga": "the laptop", "almonium": "the Oracle server", "cloud": "cloud sessions"}
 
 # the outcomes of the backend's repair_v4.py, in the order a reader wants them
 REPAIR_OUTCOMES = (

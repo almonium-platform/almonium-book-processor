@@ -43,6 +43,9 @@ keeps only what is open. Cross-repository work names its repository.
   `LEXICON_GATEWAY_URL` (empty by default) puts that address in a writer's
   environment file; setting it restarts the running writers, so it is left
   off until the owner turns it on.
+- The Entries section says where the entries were written ("Written on: the
+  laptop … · the Oracle server …"), from the machine each entry's record names
+  (`lexicon_status.MACHINE_NAMES`).
 - The Entries section shows what became of the written entries the schema does
   not allow ("Broken entries"): how many a rule mended, how many a small call
   amended, how many were written again, and each word that is not in the
