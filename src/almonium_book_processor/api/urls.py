@@ -2,6 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from almonium_book_processor.api.views import (
+    AiRequestView,
     EditionViewSet,
     InternalAiSpendView,
     LibraryIngestDetailView,
@@ -35,6 +36,10 @@ router.register("public/editions", PublishedEditionViewSet, basename="published-
 urlpatterns = [
     path("", include(router.urls)),
     path("internal/ai-spend/", InternalAiSpendView.as_view(), name="internal-ai-spend"),
+    path("internal/ai-requests/", AiRequestView.as_view(), name="ai-request"),
+    path(
+        "internal/ai-requests/<uuid:request_id>/", AiRequestView.as_view(), name="ai-request-answer"
+    ),
     path(
         "internal/promotions/capabilities/",
         PromotionCapabilitiesView.as_view(),

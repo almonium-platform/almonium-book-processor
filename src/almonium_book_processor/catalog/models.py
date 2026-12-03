@@ -1423,6 +1423,30 @@ class ApiKeyAccount(TimestampedModel):
         return f"{self.provider}: {self.account}"
 
 
+class OutsideRequest(TimestampedModel):
+    """A model request from outside this processor, waiting for a plan worker or answered.
+
+    The dictionary's writers hand a request to the API (``internal/ai-requests``) and ask for
+    its answer until it is there; a plan worker, already running, takes it from the plans
+    queue and answers it through ``outside_calls.ask``. The request is kept only until then:
+    a writer's rules are fifteen thousand tokens a word, and the ledger keeps the answer.
+    """
+
+    class Status(models.TextChoices):
+        QUEUED = "queued", "Queued"
+        COMPLETED = "completed", "Completed"
+        HELD = "held", "Held"
+        FAILED = "failed", "Failed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    request = models.JSONField(default=dict)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.QUEUED)
+    answer = models.JSONField(default=dict)
+
+    def __str__(self) -> str:
+        return f"{self.id}: {self.status}"
+
+
 class PublishSwitch(TimestampedModel):
     """Whether ready editions are published by themselves here; one row, pressed on the dashboard.
 

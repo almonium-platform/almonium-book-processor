@@ -229,3 +229,53 @@ def test_images_are_refused_on_a_seat_that_cannot_be_handed_a_file_or_when_they_
     with pytest.raises(outside_calls.Refused, match="at most"):
         outside_calls.ask({**CLAUDE, "images": [str(picture)] * 9}, provider=Fake())
     assert not AIRun.objects.exists()
+
+
+def test_a_queued_request_is_answered_by_a_plan_worker_and_read_back(client, monkeypatch, settings):
+    from almonium_book_processor.catalog.models import OutsideRequest
+
+    monkeypatch.setenv("ALMONIUM_BOOKS_PUBLISHER_SECRET", "s3cret")
+    queued = []
+    monkeypatch.setattr(
+        "almonium_book_processor.catalog.tasks.answer_outside_request.delay", queued.append
+    )
+    secret = {"HTTP_X_ALMONIUM_BOOKS_SECRET": "s3cret"}
+
+    assert (
+        client.post("/api/v1/internal/ai-requests/", REQUEST, "application/json").status_code == 403
+    )
+    handed = client.post("/api/v1/internal/ai-requests/", REQUEST, "application/json", **secret)
+    assert handed.status_code == 202 and queued == [handed.json()["id"]]
+    address = f"/api/v1/internal/ai-requests/{handed.json()['id']}/"
+    assert client.get(address, **secret).json() == {"status": "queued"}
+
+    monkeypatch.setattr(outside_calls, "ask", lambda request: {"status": "completed", "text": "{}"})
+    outside_calls.answer_queued(queued[0])
+
+    assert client.get(address, **secret).json() == {"status": "completed", "text": "{}"}
+    # the request is not kept once answered: a writer's rules are long, the ledger has the answer
+    assert OutsideRequest.objects.get().request == {}
+
+
+def test_a_queued_request_that_breaks_or_is_held_says_so_to_its_caller(monkeypatch):
+    monkeypatch.setattr(
+        "almonium_book_processor.catalog.tasks.answer_outside_request.delay", lambda _id: None
+    )
+    held = outside_calls.queue(REQUEST)
+    monkeypatch.setattr(
+        outside_calls, "ask", lambda r: {"status": "held", "reason": "Claude is off"}
+    )
+    outside_calls.answer_queued(str(held.id))
+    assert outside_calls.answer_of(str(held.id)) == {"status": "held", "reason": "Claude is off"}
+
+    broken = outside_calls.queue(REQUEST)
+
+    def boom(request):
+        raise OSError("disk")
+
+    monkeypatch.setattr(outside_calls, "ask", boom)
+    outside_calls.answer_queued(str(broken.id))
+    assert outside_calls.answer_of(str(broken.id))["status"] == "failed"
+
+    with pytest.raises(outside_calls.Refused):
+        outside_calls.queue({"input": "no seat"})

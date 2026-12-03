@@ -253,3 +253,61 @@ def ask(request: dict[str, Any], *, provider=None) -> dict[str, Any]:
         return {"status": "failed", "error": str(error)[:500]}
     text = response["output"][0]["content"][0]["text"]
     return _said(_record(request, seat, digest, response, text=text, started=started), cached=False)
+
+
+KEEP_ANSWERED = timezone.timedelta(days=1)
+
+
+def queue(request: dict[str, Any]):
+    """Hand a request to the plan workers; its answer is read with ``answer_of``.
+
+    The caller is a script that asks for every word of a list: starting this processor for
+    each word took seventeen seconds before the model was asked at all (3 December 2026). A
+    plan worker is running already.
+    """
+
+    from almonium_book_processor.catalog.models import OutsideRequest
+    from almonium_book_processor.catalog.tasks import answer_outside_request
+
+    if not isinstance(request, dict) or not request.get("seat") or "input" not in request:
+        raise Refused("A request is one JSON object with a seat and an input")
+    _seat_and_search(request["seat"])  # a seat that cannot be routed is refused now, unpaid
+    row = OutsideRequest.objects.create(request=request)
+    answer_outside_request.delay(str(row.id))
+    return row
+
+
+def answer_queued(request_id: str) -> None:
+    """Answer one queued request on this worker and keep what was said for the caller."""
+
+    from almonium_book_processor.catalog.models import OutsideRequest
+
+    row = OutsideRequest.objects.filter(id=request_id, status=OutsideRequest.Status.QUEUED).first()
+    if row is None:
+        return
+    try:
+        said = ask(row.request)
+    except Refused as refused:
+        said = {"status": "failed", "error": str(refused)}
+    except Exception as error:  # noqa: BLE001 - the caller is waiting on this row, whatever broke
+        said = {"status": "failed", "error": f"{type(error).__name__}: {str(error)[:300]}"}
+    row.status = said.get("status") or OutsideRequest.Status.FAILED
+    row.answer = said
+    row.request = {}
+    row.save(update_fields=["status", "answer", "request", "updated_at"])
+    OutsideRequest.objects.exclude(status=OutsideRequest.Status.QUEUED).filter(
+        updated_at__lt=timezone.now() - KEEP_ANSWERED
+    ).delete()
+
+
+def answer_of(request_id: str) -> dict[str, Any] | None:
+    """What a queued request was answered, ``{"status": "queued"}`` until then; None if unknown."""
+
+    from almonium_book_processor.catalog.models import OutsideRequest
+
+    row = OutsideRequest.objects.filter(id=request_id).first()
+    if row is None:
+        return None
+    if row.status == OutsideRequest.Status.QUEUED:
+        return {"status": "queued"}
+    return row.answer

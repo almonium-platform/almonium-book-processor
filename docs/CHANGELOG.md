@@ -31,6 +31,18 @@ keeps only what is open. Cross-repository work names its repository.
   laptop, cache read as before. An account's "in use: entries" now comes from
   those calls (`plan_meters`, purposes beginning `lexicon`). Writers already
   running keep calling their own account until they are restarted.
+- A request from outside can be handed to the plan workers instead of
+  starting the processor for it: `POST /api/v1/internal/ai-requests/` (the
+  request `manage.py ask` takes, the publisher secret in
+  `X-Almonium-Books-Secret`) answers 202 with an id, and
+  `GET /api/v1/internal/ai-requests/<id>/` says `queued` until a plan worker
+  has answered it (`OutsideRequest`, migration 0063,
+  `tasks.answer_outside_request` on the `plans` queue,
+  `outside_calls.queue`). Measured on the laptop with twelve writers at work:
+  `./plan-manage ask` took 17 seconds to start before any model was asked.
+  `LEXICON_GATEWAY_URL` (empty by default) puts that address in a writer's
+  environment file; setting it restarts the running writers, so it is left
+  off until the owner turns it on.
 - `COVER_JUDGE` left empty means no cover is judged in that environment.
   Production set it so (infra): with plans named there on 2 December it
   queued 98 cover judgements the laptop had made already; 17 ran before the

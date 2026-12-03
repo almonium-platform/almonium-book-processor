@@ -315,6 +315,9 @@ ADAPTATION_WRITE_WORKERS = int(os.getenv("ADAPTATION_WRITE_WORKERS", "3"))
 # does a production, which mends chapters itself. With no plan seat configured nothing is
 # routed. The routes themselves are set beside the last of the settings they read, below.
 PLAN_QUEUE = "plans"
+# Where a dictionary writer on this machine reaches this processor's API (lexicon_writers.py).
+# Empty, a writer starts ``manage.py ask`` for each word as before.
+LEXICON_GATEWAY_URL = os.getenv("LEXICON_GATEWAY_URL", "")
 
 
 def plan_task_routes(*seat_settings: str, plans: str = "") -> dict[str, dict[str, str]]:
@@ -397,6 +400,8 @@ CELERY_TASK_ROUTES = {
     # queued only where a plan serves the model (sentence_adjudication.queue_after)
     "almonium_book_processor.catalog.tasks.adjudicate_sentence_alignment": {"queue": PLAN_QUEUE},
     "almonium_book_processor.catalog.tasks.adjudicate_joined_alignment": {"queue": PLAN_QUEUE},
+    # a request from outside the processor is for whichever plan worker is running
+    "almonium_book_processor.catalog.tasks.answer_outside_request": {"queue": PLAN_QUEUE},
     # queued only where the cover judge's plan is signed in (covers.judge_here)
     "almonium_book_processor.catalog.tasks.choose_work_cover": {"queue": PLAN_QUEUE},
 }

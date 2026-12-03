@@ -356,6 +356,35 @@ class InternalAiSpendView(APIView):
         return Response(ai_spend(since, until))
 
 
+class AiRequestView(APIView):
+    """A model request for work outside the processor, handed to the plan workers.
+
+    POST the request ``manage.py ask`` takes (a seat or a bare model, instructions, input, a
+    schema); the answer is read from the request's own address until it is no longer
+    ``queued``. Which account answers is the gateway's business, never the caller's.
+    """
+
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [InternalBooksPermission]
+
+    def post(self, request):
+        from almonium_book_processor.catalog import outside_calls
+
+        try:
+            row = outside_calls.queue(request.data)
+        except ValueError as refused:
+            raise ValidationError({"request": str(refused)}) from refused
+        return Response({"id": str(row.id), "status": row.status}, status=status.HTTP_202_ACCEPTED)
+
+    def get(self, request, request_id):
+        from almonium_book_processor.catalog import outside_calls
+
+        said = outside_calls.answer_of(str(request_id))
+        if said is None:
+            raise NotFound("No such request")
+        return Response(said)
+
+
 class PromotionPermission(permissions.BasePermission):
     """The token this deployment was given for promotions, and nothing else.
 

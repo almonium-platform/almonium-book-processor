@@ -45,6 +45,14 @@ here. The laptop, staging and production each show their own.
   `python manage.py shell -c "from almonium_book_processor.catalog import api_keys; print(api_keys.environment('claude-code', 'key-<name>'))"`
   on that environment. If `SECRET_KEY` changes, stored keys cannot be read:
   remove them and add them again.
+- **Writers and the running workers.** A dictionary writer asks through the
+  gateway. With `LEXICON_GATEWAY_URL` empty it starts `./plan-manage ask` for
+  every word. Set to this processor's API (`http://localhost:8000/api/v1` on
+  the laptop) it posts the request to `internal/ai-requests/` and a plan
+  worker that is already running answers it. Before setting it: restart the
+  plan workers (`./plan-service restart`) when no plan job is running, so they
+  know the new job; the next pass of the writers' timer then rewrites each
+  writer's environment file and restarts the writers that are running.
 - `COVER_JUDGE=` (empty) keeps an environment from judging covers; production
   runs so, the laptop chooses covers and sync carries them.
 

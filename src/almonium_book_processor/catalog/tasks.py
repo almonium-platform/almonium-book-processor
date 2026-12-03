@@ -88,6 +88,15 @@ def align_edition_sentences(run_id):
     return run_alignment(run_id)
 
 
+@shared_task(acks_late=True)
+def answer_outside_request(request_id):
+    """One model request from outside the processor (a writer's word), on a plan worker."""
+
+    from almonium_book_processor.catalog import outside_calls
+
+    outside_calls.answer_queued(request_id)
+
+
 @shared_task(bind=True, acks_late=True, max_retries=96)
 def adjudicate_sentence_alignment(self, run_id):
     """A model reads what the offline aligner left unconfirmed in one edition pair.

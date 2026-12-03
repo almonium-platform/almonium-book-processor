@@ -258,12 +258,31 @@ def gemini_folder(writer: LexiconWriter) -> str:
     return f"review-writer-agy-{short}-{writer.effort}-healthy"
 
 
+def gateway_lines() -> list[str]:
+    """Where a writer hands its requests: this processor's API, answered by a running plan worker.
+
+    Without these a writer starts ``manage.py ask`` for every word, seventeen seconds each
+    before the model is asked. The secret is the one the product API uses here.
+    """
+
+    secret = os.environ.get("ALMONIUM_BOOKS_PUBLISHER_SECRET", "")
+    # off until the owner turns it on: a changed environment file restarts a running writer,
+    # and the plan workers must be running the code that answers such a request first
+    if not secret or not settings.LEXICON_GATEWAY_URL:
+        return []
+    return [
+        f"ALMONIUM_GATEWAY_URL={settings.LEXICON_GATEWAY_URL}",
+        f"ALMONIUM_BOOKS_PUBLISHER_SECRET={secret}",
+    ]
+
+
 def env_text(writer: LexiconWriter) -> str:
     home = Path.home()
     if writer.account == GEMINI_ACCOUNT:
         # the CLI has no meter a writer could pause on: it waits at the plan's wall instead
         return "\n".join(
             [
+                *gateway_lines(),
                 "SCRIPT=seat_writer.py",
                 f"ARGS=--seat agy:{writer.model}:{writer.effort} --headwords {writer.word_list}"
                 f" --langs {writer.language} --out {gemini_folder(writer)} --for-dictionary"
@@ -274,6 +293,7 @@ def env_text(writer: LexiconWriter) -> str:
     return "\n".join(
         [
             f"CLAUDE_CONFIG_DIR={home / writer.account}",
+            *gateway_lines(),
             "SCRIPT=claude_code_writer.py",
             f"ARGS=--model {writer.model} --effort {writer.effort} --langs {writer.language}"
             f" --headwords {writer.word_list} --workers {writer.workers}"
@@ -341,6 +361,7 @@ def reconcile(*, runner: Runner = subprocess.run) -> list[str]:
         retargeted = changed and env_file.is_file()
         if changed:
             env_file.write_text(env_text(writer))
+            env_file.chmod(0o600)  # it carries this machine's API secret
         state = _state(runner, unit)
         last = _last_line(writer.id)
         key = (provider_of(writer.account), writer.account)
