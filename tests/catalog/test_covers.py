@@ -153,6 +153,28 @@ def test_nothing_good_anywhere_is_recorded_as_such(monkeypatch):
     assert almonium.decision["reason"].startswith("Only a title page.")
 
 
+def test_the_decision_is_told_to_the_mirrors_as_well(monkeypatch):
+    from almonium_book_processor.catalog import publication
+
+    almonium = Almonium([TITLE_PAGE], fitting=[])
+    monkeypatch.setattr(covers, "almonium", almonium)
+    told = []
+    monkeypatch.setattr(
+        publication,
+        "announce_to_mirrors",
+        lambda path, payload, *, failure, method="POST": told.append((path, payload, method)),
+    )
+    gateway_saying(
+        monkeypatch,
+        {"pick": 0, "reason": "Only a title page."},
+        {"queries": ["Geneva lake engraving"]},
+    )
+
+    covers.choose_cover("frankenstein", sheets_of=sheets_of)
+
+    assert told == [("/internal/covers/decisions", almonium.decision, "PUT")]
+
+
 def test_a_held_call_records_nothing_and_leaves_the_work_pending(monkeypatch):
     almonium = Almonium([FRONTISPIECE])
     monkeypatch.setattr(covers, "almonium", almonium)

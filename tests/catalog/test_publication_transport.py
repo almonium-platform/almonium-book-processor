@@ -5,6 +5,7 @@ import hmac
 import io
 import json
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -212,3 +213,108 @@ def test_an_unconfigured_api_or_an_unreadable_answer_leaves_the_rights_unchecked
 
     assert verdict.status == publication.RIGHTS_UNCHECKED
     assert "not configured" in verdict.explanation
+
+
+def _recording(answers):
+    """A urlopen that answers by host: a dict body, or an exception to raise."""
+
+    sent = []
+
+    def answer(request, timeout=None):
+        sent.append(request)
+        reply = answers[urlsplit(request.full_url).hostname]
+        if isinstance(reply, Exception):
+            raise reply
+        return _Answer(json.dumps(reply).encode())
+
+    return sent, answer
+
+
+@pytest.mark.django_db
+def test_a_publication_reaches_the_mirrors_without_the_main_apis_job_id(monkeypatch):
+    import uuid
+
+    edition = _source_edition()
+    edition.external_job_id = uuid.uuid4()
+    edition.save(update_fields=["external_job_id"])
+    monkeypatch.setenv(
+        "ALMONIUM_API_MIRROR_URLS", " http://staging.example.test/v1/ , http://down.example.test"
+    )
+    sent, answer = _recording(
+        {
+            "api.example.test": {"bookId": "main-book"},
+            "staging.example.test": {"bookId": "staging-book"},
+            "down.example.test": URLError(ConnectionRefusedError(111, "Connection refused")),
+        }
+    )
+    monkeypatch.setattr(publication, "urlopen", answer)
+
+    assert publication.publish_to_almonium(edition) == "main-book"
+
+    assert [request.full_url for request in sent] == [
+        "http://api.example.test:9998/internal/books/publications",
+        "http://staging.example.test/v1/internal/books/publications",
+        "http://down.example.test/internal/books/publications",
+    ]
+    main, staging = json.loads(sent[0].data), json.loads(sent[1].data)
+    assert main["externalJobId"] == str(edition.external_job_id)
+    assert staging == {**main, "externalJobId": None}
+
+
+@pytest.mark.django_db
+def test_a_withdrawal_reaches_the_mirrors_and_a_failing_one_does_not_stop_it(monkeypatch):
+    edition = _source_edition()
+    monkeypatch.setenv("ALMONIUM_API_MIRROR_URLS", "http://staging.example.test/v1")
+    sent, answer = _recording(
+        {"api.example.test": {"withdrawn": True}, "staging.example.test": _http_error(500, b"")}
+    )
+    monkeypatch.setattr(publication, "urlopen", answer)
+
+    assert publication.withdraw_from_almonium(edition) is True
+    assert [json.loads(request.data) for request in sent] == [
+        {"editionSlug": "dead-souls-ru"},
+        {"editionSlug": "dead-souls-ru"},
+    ]
+
+
+@pytest.mark.django_db
+def test_a_failure_on_the_main_api_is_not_announced_to_the_mirrors(monkeypatch):
+    edition = _source_edition()
+    monkeypatch.setenv("ALMONIUM_API_MIRROR_URLS", "http://staging.example.test/v1")
+    sent, answer = _recording({"api.example.test": _http_error(500, b"")})
+    monkeypatch.setattr(publication, "urlopen", answer)
+
+    with pytest.raises(publication.PublicationError):
+        publication.publish_to_almonium(edition)
+    assert len(sent) == 1
+
+
+@pytest.mark.django_db
+def test_the_library_is_announced_originals_first(monkeypatch):
+    from django.core.management import call_command
+
+    from almonium_book_processor.catalog.models import Edition
+
+    original = _source_edition()
+    translation = Edition.objects.create(
+        work=original.work,
+        slug="a-dead-souls-en",
+        title="Dead Souls",
+        author="Nikolai Gogol",
+        language="en",
+        source_edition=original,
+        parallel_role=Edition.ParallelRole.PARALLEL,
+    )
+    Edition.objects.filter(id__in=[original.id, translation.id]).update(
+        status=Edition.Status.PUBLISHED
+    )
+    monkeypatch.setenv("ALMONIUM_API_MIRROR_URLS", "http://staging.example.test/v1")
+    sent, answer = _recording({"staging.example.test": {"bookId": "staging-book"}})
+    monkeypatch.setattr(publication, "urlopen", answer)
+
+    call_command("announce_library")
+
+    assert [json.loads(request.data)["editionSlug"] for request in sent] == [
+        "dead-souls-ru",
+        "a-dead-souls-en",
+    ]

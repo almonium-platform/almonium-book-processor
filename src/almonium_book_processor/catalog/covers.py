@@ -449,4 +449,10 @@ def choose_cover(
     if not decision["chosen"]:
         decision["reason"] = " ".join(note for note in notes if note)[:1000]
     status = almonium("/decisions", decision, method="PUT")["status"]
+    from almonium_book_processor.catalog.publication import announce_to_mirrors
+
+    # a mirror's shelf shows the same cover; the decision carries everything it needs
+    announce_to_mirrors(
+        "/internal/covers/decisions", decision, failure="Cover decision failed", method="PUT"
+    )
     return {"status": status, "reason": decision["reason"] or "", "cost_usd": cost}

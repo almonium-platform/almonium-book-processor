@@ -6,6 +6,13 @@ there is one library on the server instead of two copies of everything. The lapt
 is production (`SYNC_PEERS=prod`, promotion target `prod`). What follows describes the sync as
 it ran with both; the staging rows no longer apply.
 
+Staging's catalogue is kept full by announcement: production's processor sends every
+publication, withdrawal and cover choice to the URLs in `ALMONIUM_API_MIRROR_URLS` (staging's
+backend) after the main API, with the same publisher secret and without the main API's job id.
+A mirror that fails is logged and never blocks production. `manage.py announce_library` sends
+the whole published library, originals first, to an empty mirror. Questions (rights check,
+wanted queue, cover candidates) and readers' import callbacks go to `ALMONIUM_API_URL` alone.
+
 **Paused since 3 December 2026.** The laptop's timer is stopped and disabled
 (`systemctl --user disable --now almonium-sync.timer`) until the sync is rebuilt. Every pass
 since that morning pushed the same ten editions to both peers and nothing else: the stored

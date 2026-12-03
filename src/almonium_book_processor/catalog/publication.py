@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import logging
 import os
 import time
 from dataclasses import dataclass, field
@@ -21,6 +22,25 @@ from almonium_book_processor.catalog.models import Edition
 # timeout.
 CONNECT_TIMEOUT_SECONDS = 5
 READ_TIMEOUT_SECONDS = 30
+
+logger = logging.getLogger(__name__)
+
+
+def mirror_urls() -> list[str]:
+    """Other product APIs that are told what this processor's library holds.
+
+    Since 3 December 2026 staging's backend reads books from production's processor, so its
+    catalogue is filled by announcing every publication, withdrawal and cover choice to it as
+    well (``ALMONIUM_API_MIRROR_URLS``, comma-separated base URLs, the same publisher secret).
+    Questions (a rights check, the wanted queue, a cover's candidates) and per-user callbacks
+    go to ``ALMONIUM_API_URL`` alone.
+    """
+
+    return [
+        url.strip().rstrip("/")
+        for url in os.getenv("ALMONIUM_API_MIRROR_URLS", "").split(",")
+        if url.strip()
+    ]
 
 
 class PublicationError(RuntimeError):
@@ -92,10 +112,18 @@ def _response_reason(error: HTTPError) -> str:
     return ""
 
 
-def _signed_post(path: str, payload: dict[str, Any], *, failure: str) -> Any:
-    """POST a signed body to the product API's internal books surface."""
+def _signed_post(
+    path: str,
+    payload: dict[str, Any],
+    *,
+    failure: str,
+    api_url: str | None = None,
+    method: str = "POST",
+) -> Any:
+    """Send a signed body to the product API's internal books surface (``ALMONIUM_API_URL``
+    unless another base URL is named)."""
 
-    api_url = os.getenv("ALMONIUM_API_URL", "").rstrip("/")
+    api_url = (api_url or os.getenv("ALMONIUM_API_URL", "")).rstrip("/")
     token = os.getenv("ALMONIUM_BOOKS_PUBLISHER_SECRET", "")
     if not api_url or not token:
         raise PublicationError("Almonium publication is not configured.")
@@ -114,7 +142,7 @@ def _signed_post(path: str, payload: dict[str, Any], *, failure: str) -> Any:
             "X-Almonium-Books-Timestamp": timestamp,
             "X-Almonium-Books-Signature": signature,
         },
-        method="POST",
+        method=method,
     )
     try:
         with urlopen(request, timeout=READ_TIMEOUT_SECONDS) as response:  # noqa: S310
@@ -132,6 +160,23 @@ def _signed_post(path: str, payload: dict[str, Any], *, failure: str) -> Any:
         raise PublicationError(f"{failure}: Almonium returned a non-JSON body.") from error
 
 
+def announce_to_mirrors(
+    path: str, payload: dict[str, Any], *, failure: str, method: str = "POST"
+) -> dict[str, str]:
+    """Tell every mirror (``mirror_urls``) what the product API was just told; a mirror that
+    fails is logged and reported, never raised: production's catalogue does not wait on
+    staging's. Returns the failures by mirror."""
+
+    failures: dict[str, str] = {}
+    for url in mirror_urls():
+        try:
+            _signed_post(path, payload, failure=failure, api_url=url, method=method)
+        except PublicationError as error:
+            failures[url] = str(error)
+            logger.warning("Mirror %s was not told %s: %s", url, path, error)
+    return failures
+
+
 def withdraw_from_almonium(edition: Edition) -> bool:
     """Ask the product API to stop serving this edition.
 
@@ -140,19 +185,20 @@ def withdraw_from_almonium(edition: Edition) -> bool:
     retried takedown finish instead of stalling.
     """
 
+    payload = {"editionSlug": edition.slug}
+    failure = "Almonium withdrawal failed"
     response_payload = _signed_post(
-        "/internal/books/publications/withdrawals",
-        {"editionSlug": edition.slug},
-        failure="Almonium withdrawal failed",
+        "/internal/books/publications/withdrawals", payload, failure=failure
     )
+    announce_to_mirrors("/internal/books/publications/withdrawals", payload, failure=failure)
     try:
         return bool(response_payload["withdrawn"])
     except (KeyError, TypeError) as error:
         raise PublicationError("Almonium returned an invalid withdrawal response.") from error
 
 
-def publish_to_almonium(edition: Edition) -> str:
-    """Send a versioned, explicit publication request to the product API."""
+def publication_payload(edition: Edition) -> dict[str, Any]:
+    """What a product API is told about a published edition."""
     from almonium_book_processor.catalog.tasks import PROVISIONAL_LEVEL, publishes_as_arrived
 
     as_arrived = publishes_as_arrived(edition)
@@ -185,11 +231,30 @@ def publish_to_almonium(edition: Edition) -> str:
         "editionId": str(edition.id),
         "externalJobId": str(edition.external_job_id) if edition.external_job_id else None,
     }
-    response_payload = _signed_post(
+    return payload
+
+
+def announce_publication_to_mirrors(edition: Edition) -> dict[str, str]:
+    """The publication as a mirror is told it: without the job id, which names a request
+    made on the main API by one of its readers."""
+
+    return announce_to_mirrors(
         "/internal/books/publications",
-        payload,
+        {**publication_payload(edition), "externalJobId": None},
         failure="Almonium publication failed",
     )
+
+
+def publish_to_almonium(edition: Edition) -> str:
+    """Send a versioned, explicit publication request to the product API, then tell the
+    mirrors; the book id kept is the main API's."""
+
+    response_payload = _signed_post(
+        "/internal/books/publications",
+        publication_payload(edition),
+        failure="Almonium publication failed",
+    )
+    announce_publication_to_mirrors(edition)
     try:
         return str(response_payload["bookId"])
     except (KeyError, TypeError) as error:
