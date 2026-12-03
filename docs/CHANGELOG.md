@@ -48,6 +48,13 @@ keeps only what is open. Cross-repository work names its repository.
   takes what the host found (`lexicon_writers.desired`, `record`). Infra's
   host program reads one and writes the other every two minutes, since the
   containers cannot start anything on the host.
+- A schema place that takes two types (`"type": ["string", "integer"]`, the
+  dictionary's `Person`) is sent to the Claude CLI as `anyOf` of one type
+  each (`claude_code_provider._one_type_each`). On the Oracle host the CLI
+  refused the entry schema: `strict mode: use allowUnionTypes`; the same CLI
+  version (2.1.334) takes it on the laptop, cause not found. The rewritten
+  schema passed the validator on the host and returned a valid entry on the
+  laptop.
 - `COVER_JUDGE` left empty means no cover is judged in that environment.
   Production set it so (infra): with plans named there on 2 December it
   queued 98 cover judgements the laptop had made already; 17 ran before the

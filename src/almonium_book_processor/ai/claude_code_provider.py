@@ -35,6 +35,48 @@ UNCACHED = {**os.environ, "DISABLE_PROMPT_CACHING": "1"}
 
 EVERY_ACCOUNT_PAUSED = every_account_paused("Claude")
 
+# The keywords that speak of one type of value. A schema that lets a value be a string or a
+# number in one place ("type": ["string", "integer"]) is refused by the CLI's validator where
+# it runs strict: "use allowUnionTypes" (the Oracle host, 3 December 2026, on the dictionary's
+# entry schema; the same version of the CLI took it on the owner's machine). Such a place is
+# rewritten as a choice between whole schemas of one type each, which says the same.
+_ONLY_FOR = {
+    "string": {"pattern", "minLength", "maxLength", "format"},
+    "number": {"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"},
+    "array": {"items", "prefixItems", "minItems", "maxItems", "uniqueItems", "contains"},
+    "object": {
+        "properties",
+        "required",
+        "additionalProperties",
+        "patternProperties",
+        "minProperties",
+        "maxProperties",
+        "propertyNames",
+    },
+}
+_TYPED = set().union(*_ONLY_FOR.values())
+
+
+def _one_type_each(node: Any) -> Any:
+    """``node`` with every union of types other than "or null" turned into ``anyOf``."""
+
+    if isinstance(node, list):
+        return [_one_type_each(item) for item in node]
+    if not isinstance(node, dict):
+        return node
+    node = {key: _one_type_each(value) for key, value in node.items()}
+    types = node.get("type")
+    if not isinstance(types, list) or len([t for t in types if t != "null"]) < 2:
+        return node
+    shared = {key: value for key, value in node.items() if key != "type" and key not in _TYPED}
+    choices = []
+    for one in types:
+        family = "number" if one == "integer" else one
+        own = {key: node[key] for key in _ONLY_FOR.get(family, ()) if key in node}
+        choices.append({"type": one, **own})
+    return {**shared, "anyOf": choices}
+
+
 _METERS = {
     "session_percent": r"Current session: (\d+)% used",
     "week_percent": r"Current week \(all models\): (\d+)% used",
@@ -248,7 +290,7 @@ class ClaudeCodeProvider:
     def _cli_schema(schema: dict[str, Any]) -> str:
         """The CLI validates draft-07 shapes: no ``$schema`` and ``definitions`` for ``$defs``."""
 
-        converted = dict(schema)
+        converted = _one_type_each(dict(schema))
         converted.pop("$schema", None)
         if "$defs" in converted:
             converted["definitions"] = converted.pop("$defs")

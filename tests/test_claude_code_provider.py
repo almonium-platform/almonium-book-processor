@@ -333,3 +333,36 @@ def test_with_every_account_paused_or_refusing_the_call_holds_its_book():
     )
     with pytest.raises(AllowanceUsedUp, match="weekly limit"):
         alone.respond(BODY)
+
+
+def test_a_place_that_takes_two_types_is_sent_as_a_choice_of_one_type_each():
+    """The CLI's validator, where strict, refuses "type": ["string", "integer"] outright."""
+    import json
+
+    schema = {
+        "type": "object",
+        "properties": {
+            "Person": {
+                "type": ["string", "integer"],
+                "pattern": "^[123]$",
+                "minimum": 1,
+                "maximum": 3,
+                "description": "the person",
+            },
+            "note": {"type": ["string", "null"], "maxLength": 9},
+            "many": {"type": "array", "items": {"type": ["integer", "string", "null"]}},
+        },
+    }
+    sent = json.loads(ClaudeCodeProvider._cli_schema(schema))["properties"]
+
+    assert sent["Person"] == {
+        "description": "the person",
+        "anyOf": [
+            {"type": "string", "pattern": "^[123]$"},
+            {"type": "integer", "minimum": 1, "maximum": 3},
+        ],
+    }
+    assert sent["note"] == {"type": ["string", "null"], "maxLength": 9}  # "or null" is no union
+    assert sent["many"]["items"] == {
+        "anyOf": [{"type": "integer"}, {"type": "string"}, {"type": "null"}]
+    }
