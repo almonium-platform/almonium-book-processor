@@ -90,6 +90,11 @@ Level adaptation can run on one of the owner's plans instead of the API: set
   workers stop taking plan jobs (the queue keeps them, nothing is paid), and
   that survives a worker restart. Workers register themselves when they start
   (`PlanWorker`); the pause is a `PlanAccountPause` row.
+- **An account paused at its limit.** The meter's timer pauses an account whose week or
+  five-hour session crosses the limit set on its row ("Paused at 100% limit"), and since
+  3 December 2026 lifts that pause by itself once the window resets under the limit; before,
+  only the session's pause was lifted and a week's stayed until someone pressed Resume. A
+  pause set by hand is never lifted by a reset.
 - **Pausing and resuming the plans.** When the plans' allowances are used up,
   stop the workers taking steps rather than stopping the workers:
   `celery -A almonium_book_processor.config control cancel_consumer plans

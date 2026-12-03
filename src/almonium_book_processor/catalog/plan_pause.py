@@ -364,7 +364,9 @@ def pause_on_limit(
     session_percent: int | None = None,
 ) -> bool:
     """Before a new reading is kept: pause the account when its week or session crosses its limit,
-    and resume an account paused at its session limit once the session resets under it.
+    and resume an account paused at its week or session limit once that window resets under it.
+    Until 3 December 2026 only the session's pause was lifted: .codex-2 stayed paused through
+    a whole fresh week, and the main Claude account the morning after its week reset.
 
     Only a crossing counts, from below the limit in the last reading to at or above it now, so
     an account the owner runs on past its limit keeps running until the limit is moved, and
@@ -397,6 +399,20 @@ def pause_on_limit(
                 account,
                 session_limit,
                 session_percent,
+            )
+        elif (
+            existing_pause.note.startswith("Paused at ")
+            and existing_pause.note.endswith("% limit")
+            and week_limit is not None
+            and week_percent < week_limit
+        ):
+            resume(provider, account)
+            logger.info(
+                "%s %s week is back under its %s%% limit (%s%%) and is resumed.",
+                provider,
+                account,
+                week_limit,
+                week_percent,
             )
         else:
             return False

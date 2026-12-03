@@ -109,6 +109,21 @@ def test_an_account_pauses_itself_when_its_week_crosses_its_limit(control, worke
     meter = next(m for m in plan_meters() if m.account == ".codex-2")
     assert meter.paused_at_limit and meter.pause_at_percent == 85
 
+    # still over the limit: it stays paused
+    PlanMeterReading.objects.create(provider="codex", account=".codex-2", week_percent=86)
+    assert plan_pause.pause_on_limit("codex", ".codex-2", 90) is False
+    assert PlanAccountPause.objects.exists()
+
+    # the week resets under the limit: the account is open again
+    PlanMeterReading.objects.create(provider="codex", account=".codex-2", week_percent=90)
+    assert plan_pause.pause_on_limit("codex", ".codex-2", 0) is False
+    assert not PlanAccountPause.objects.exists()
+
+    # a manual pause is never lifted by a week's reset
+    plan_pause.pause("codex", ".codex-2", note="Paused by staff")
+    assert plan_pause.pause_on_limit("codex", ".codex-2", 0) is False
+    assert PlanAccountPause.objects.get().note == "Paused by staff"
+
 
 def test_an_account_run_on_past_its_limit_keeps_running(control, workers):
     """The limit acts on a crossing; the owner's Run past it is not undone by the next reading."""
