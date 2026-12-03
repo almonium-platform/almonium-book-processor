@@ -279,3 +279,10 @@ def test_a_queued_request_that_breaks_or_is_held_says_so_to_its_caller(monkeypat
 
     with pytest.raises(outside_calls.Refused):
         outside_calls.queue({"input": "no seat"})
+
+
+def test_ask_skips_the_system_checks_that_cost_a_gigabyte_a_call():
+    from almonium_book_processor.catalog.management.commands.ask import Command
+
+    # each writer's call is its own process: the checks import every view and the admin
+    assert Command.requires_system_checks == []

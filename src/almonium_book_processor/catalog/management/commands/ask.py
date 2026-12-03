@@ -9,6 +9,10 @@ HELD = 75  # EX_TEMPFAIL: nothing was paid; ask again later
 
 
 class Command(BaseCommand):
+    # Django's system checks import every view and the admin before a command runs: 1.3 GB and
+    # 16 seconds for each call, where the call itself needs 100 MB. Twelve entry writers asking
+    # at once filled the laptop's memory and swap on 3 December 2026 and it had to be rebooted.
+    requires_system_checks = []
     help = (
         "Answer one model request from outside this processor through the AI gateway "
         "(./plan-manage ask < request.json). The request is one JSON object on standard input: "
