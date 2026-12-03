@@ -43,3 +43,10 @@ def test_a_call_the_claude_cli_priced_costs_that_price_times_the_plans_share():
     # a call without the CLI's figure keeps the cost computed from its tokens
     assert plan_priced({"usage": {}}, computed) == computed
     assert plan_priced({"claude_code": {"api_equivalent_cost_usd": None}}, computed) == computed
+
+
+def test_the_models_the_lexicon_judges_are_asked_as_have_a_price():
+    for model in ("gpt-6.2-astra", "gpt-6.2-sol", "claude-fable-5-2"):
+        assert has_price(model)
+    # half a million fresh at 8, half a million cached at 0.4, a million out at 40
+    assert list_cost("gpt-6.2-astra", **TOKENS) == Decimal("44.2")

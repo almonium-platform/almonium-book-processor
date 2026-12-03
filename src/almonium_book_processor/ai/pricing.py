@@ -25,7 +25,13 @@ LIST_PRICES = {
     "gpt-6-astra": ("10", "1", "50"),
     "gpt-6.1-sol": ("2", "0.2", "10"),
     "gpt-6-sol": ("2", "0.2", "10"),
+    # the 6.2 pair of 17 November 2026 and Fable 5.2, as price listings reported them on
+    # 3 December 2026 (not read from the vendors' own pages); cached input is a twentieth
+    # of input for the two GPT models and a fortieth for Fable
+    "gpt-6.2-astra": ("8", "0.4", "40"),
+    "gpt-6.2-sol": ("2", "0.1", "10"),
     "claude-fable-5-1": ("10", "1", "50"),
+    "claude-fable-5-2": ("8", "0.2", "40"),
     "claude-opus-5-5": ("4", "0.4", "20"),
     "claude-sonnet-5-5": ("2", "0.2", "10"),
     # Google's, as listed on 20 November 2026; cached input is a twentieth of input there
