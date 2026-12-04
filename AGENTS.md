@@ -204,8 +204,9 @@ is a priority (4 December 2026, after a one-hour move that was mostly waiting).
   pushing, and do not push a docs-only or cosmetic commit on its own; let it
   ride with the next real change.
 - A change to the `Dockerfile`, or to `dependencies` or the `worker` group in
-  `pyproject.toml`, rebuilds the dependencies image for ARM under emulation:
-  30 minutes and more. Say so before pushing one. Other edits to
+  `pyproject.toml`, rebuilds the dependencies image (built on an ARM runner since
+  4 December 2026; it took 30 minutes under emulation before). Say so before
+  pushing one. Other edits to
   `pyproject.toml` do not (the image's tag is a hash of those lists and the
   Dockerfile, `reusable-build.yaml`).
 - The full test suite takes over ten minutes. Run the affected tests while
