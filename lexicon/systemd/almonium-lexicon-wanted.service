@@ -1,0 +1,13 @@
+[Unit]
+Description=Almonium dictionary: write the entries the local app's readers are waiting for
+
+[Service]
+# the studio checkout of this machine and its local dictionary service; see README.md beside this file
+WorkingDirectory=%h/Code/mine/almonium/almonium-studio
+ExecStart=%h/Code/mine/almonium/almonium-studio/.venv/bin/python -u lexicon/answer_wanted.py --backend http://localhost:9996/v1
+Restart=always
+RestartSec=30
+Nice=10
+
+[Install]
+WantedBy=default.target

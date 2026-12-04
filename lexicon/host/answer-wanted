@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Write the entries readers are waiting for, as they are asked for, by itself.
+
+A reader looks up a word the dictionary would write and has not; the dictionary service
+(lexicon.almonium.com) puts it on its list of wanted words. The studio's lexicon/answer_wanted.py
+takes them one at a time, has the dictionary's writer write each, and publishes the entry at once,
+so the reader who waits sees it in a minute or two and not after the five-minute passes
+(docs/LEXICON.md, "Entries written on request"). This starts that program and stays with it.
+
+The paid calls go where this host's writers send theirs: production's studio, whose capped `asks`
+container answers them and whose dashboard switches hold them. The service hands out no more than
+its daily allowance of words. The gateway's address and the secret are read from production's
+running studio container when this starts; the secret is never written down or printed. Without
+them nothing is taken from the list: this waits and looks for the container again.
+"""
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HOME = Path("/home/almonium/lexicon")
+CHECKOUT = HOME / "almonium-studio"
+PYTHON = str(HOME / "venv" / "bin" / "python")
+DICTIONARY = "https://lexicon.almonium.com/v1"
+
+
+def run(*command):
+    return subprocess.run(command, capture_output=True, text=True, check=False)
+
+
+def web_container():
+    listed = run("docker", "ps", "--format", "{{.Names}}").stdout.split()
+    return next((name for name in sorted(listed) if name in ("almonium_studio_prod_blue", "almonium_studio_prod_green")), None)
+
+
+def gateway():
+    """Where the writer's calls go and what signs them, from production's studio container; None without both."""
+    web = web_container()
+    if web is None:
+        return None
+    env = {"PATH": "/usr/bin:/bin", "HOME": "/home/almonium"}
+    for name, ours in (("LEXICON_GATEWAY_URL", "ALMONIUM_GATEWAY_URL"), ("ALMONIUM_STUDIO_PUBLISHER_SECRET",) * 2):
+        env[ours] = run("docker", "exec", web, "printenv", name).stdout.strip()
+    return env if env["ALMONIUM_GATEWAY_URL"] and env["ALMONIUM_STUDIO_PUBLISHER_SECRET"] else None
+
+
+def main():
+    while True:
+        env = gateway()
+        if env is not None:
+            break
+        print("no gateway to ask (production's studio container, its address or its secret): looking again in a minute", flush=True)
+        time.sleep(60)
+    os.chdir(CHECKOUT)
+    # the program takes this one's place: systemd follows it, and starts this again when it ends
+    os.execve(PYTHON, [PYTHON, "-u", "lexicon/answer_wanted.py", "--backend", DICTIONARY], env)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

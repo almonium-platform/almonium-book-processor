@@ -1,0 +1,128 @@
+"""A word a reader waits for is written, derived and published at once; the service is told only when the word
+cannot be written, and a word something got in the way of is left for it to hand out again."""
+import hashlib
+import hmac
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import answer_wanted  # noqa: E402
+
+WANTED = {"id": "0197-wanted", "language": "en", "word": "doomscroll"}
+PUBLICATION = {"writer": "cc-x-v4", "entry": {"headword": "doomscroll", "lexemes": [{"lemma": "doomscroll"}]}, "meta": {}, "zipf": 1.5}
+
+
+@pytest.fixture
+def told(monkeypatch):
+    """What the service was told, and a writer and a publisher that only remember being called."""
+    calls = {"refused": [], "written": [], "published": []}
+    monkeypatch.setattr(answer_wanted, "refuse", lambda backend, secret, wanted_id, reason: calls["refused"].append((wanted_id, reason)))
+    monkeypatch.setattr(answer_wanted, "publish", lambda backend, secret, publication: calls["published"].append(publication))
+    return calls
+
+
+def answered(monkeypatch, told, derived, said="cc-x-v4 en doomscroll 1 lexemes"):
+    """Answer the wanted word with a writer that says `said`; `derived` is what derive gives, call after call."""
+    gives = iter(derived)
+
+    def derive(lang, word):
+        given = next(gives)
+        if isinstance(given, Exception):
+            raise given
+        return given
+
+    def write(lang, word, model, effort):
+        told["written"].append((lang, word, model, effort))
+        return said
+
+    monkeypatch.setattr(answer_wanted, "derive", derive)
+    monkeypatch.setattr(answer_wanted, "write", write)
+    return answer_wanted.answer("http://dictionary", "secret", WANTED, "claude-opus-5-5", "high")
+
+
+def test_a_wanted_word_is_written_and_published(monkeypatch, told):
+    line = answered(monkeypatch, told, [None, PUBLICATION])
+
+    assert told["written"] == [("en", "doomscroll", "claude-opus-5-5", "high")]
+    assert told["published"] == [PUBLICATION] and told["refused"] == []
+    assert line.startswith("en doomscroll: published, 1 lexemes")
+
+
+def test_a_word_written_before_and_never_published_is_not_bought_again(monkeypatch, told):
+    answered(monkeypatch, told, [PUBLICATION])
+
+    assert told["written"] == [] and told["published"] == [PUBLICATION]
+
+
+def test_a_word_the_gate_stops_is_refused_to_the_service(monkeypatch, told):
+    line = answered(monkeypatch, told, [None, None], said="gate    en doomscroll             a form of doom: not written")
+
+    assert told["published"] == []
+    assert told["refused"] == [("0197-wanted", "the writers' gate stops it: gate    en doomscroll             a form of doom: not written")]
+    assert "not written" in line
+
+
+def test_a_refusal_of_the_writer_is_told_and_a_broken_entry_is_left(monkeypatch, told):
+    answered(monkeypatch, told, [None, answer_wanted.Refused("the writer answered that this is not a word to write an entry for")])
+    assert [reason for _, reason in told["refused"]] == ["the writer answered that this is not a word to write an entry for"]
+
+    line = answered(monkeypatch, told, [answer_wanted.Later("the written entry is broken and waits for the mender")])
+    assert len(told["refused"]) == 1 and told["published"] == []
+    assert line == "en doomscroll: left for another try: the written entry is broken and waits for the mender"
+
+
+def test_a_writer_that_wrote_nothing_leaves_the_word_for_another_try(monkeypatch, told):
+    line = answered(monkeypatch, told, [None, None], said="held at doomscroll ('the account is paused'); waiting ten minutes")
+
+    assert told["refused"] == [] and told["published"] == []
+    assert line.startswith("en doomscroll: left for another try: the writer wrote no entry")
+
+
+def test_a_word_no_file_can_be_named_after_is_refused_unwritten(monkeypatch, told):
+    monkeypatch.setattr(answer_wanted, "derive", lambda lang, word: pytest.fail("not derived"))
+    answer_wanted.answer("http://dictionary", "secret", {**WANTED, "word": "and/or"}, "m", "high")
+
+    assert told["refused"] == [("0197-wanted", "not a word an entry file can be named after")]
+    assert not answer_wanted.fit_for_a_file("../etc") and answer_wanted.fit_for_a_file("o'clock") and answer_wanted.fit_for_a_file("flânerie")
+
+
+def test_the_preferred_writers_entry_is_the_words_unless_it_is_a_refusal(tmp_path, monkeypatch):
+    import prompting
+
+    monkeypatch.setattr(answer_wanted, "OUT", tmp_path)
+    monkeypatch.setattr(prompting, "writer_rank", lambda name: 0 if name == "cc-first-v4" else 1)
+    for writer, lexemes in (("cc-first-v4", []), ("cc-second-v4", [{"lemma": "doomscroll"}])):
+        folder = tmp_path / writer / "en"
+        folder.mkdir(parents=True)
+        (folder / "doomscroll.json").write_text(json.dumps({"headword": "doomscroll", "lexemes": lexemes}))
+        (folder / "doomscroll.meta.json").write_text(json.dumps({"model": writer}))
+    (tmp_path / "cc-first-v4" / "en" / "broken.json").write_text('{"error": "no answer"}')
+
+    entry, meta, path = answer_wanted.written("en", "doomscroll")
+
+    assert entry["lexemes"] and meta == {"model": "cc-second-v4", "writer": "cc-second-v4"} and path.parent.parent.name == "cc-second-v4"
+    assert answer_wanted.written("en", "broken") is None and answer_wanted.written("en", "unwritten") is None
+
+
+def test_a_call_to_the_service_is_signed_like_a_publication(monkeypatch):
+    sent = {}
+
+    class Answer:
+        status_code = 200
+
+        def json(self):
+            return {"words": [WANTED]}
+
+    def post(url, data, headers, timeout):
+        sent.update(url=url, data=data, headers=headers)
+        return Answer()
+
+    monkeypatch.setattr(answer_wanted.requests, "post", post)
+
+    assert answer_wanted.take("http://dictionary/v1/", "secret") == [WANTED]
+    assert sent["url"] == "http://dictionary/v1/internal/lexicon/wanted/take" and sent["data"] == b'{"limit":1}'
+    stamp = sent["headers"]["X-Almonium-Studio-Timestamp"]
+    assert sent["headers"]["X-Almonium-Studio-Signature"] == hmac.new(b"secret", f"{stamp}.".encode() + sent["data"], hashlib.sha256).hexdigest()

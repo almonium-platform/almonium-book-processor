@@ -2474,6 +2474,59 @@ Records are in the data repository and every machine's ingest reads them.
 `out/repair/_summary.json` counts the outcomes and lists the words that are not in the dictionary;
 `lexicon_status.py` carries it to the books dashboard's Entries section.
 
+## Entries written on request
+
+Built on 4 December 2026. Until then an entry reached the dictionary only in its list's turn: a
+writer on a headword list, the data sync, the host's ingest and publish, each on a five-minute
+timer. A reader who looked up a word without an entry saw "has no entry yet" and nothing followed.
+Now that lookup is the request, and the entry is there in about a minute.
+
+1. **The dictionary service keeps the list.** The backend asks it `want(language, text)` for every
+   looked-up word its index of spellings calls a word worth an entry (`NOT_WRITTEN`; names,
+   misspellings, fragments and unknown spellings are not listed). One row a word in
+   `lexicon.wanted_word`, the base word when a form was typed, however many readers ask. The list
+   is the service's and not a backend's because there is one dictionary for production, staging and
+   later the API's customers.
+2. **`answer_wanted.py` writes it.** It asks the service for the oldest wanted word (signed like a
+   publication, `POST /internal/lexicon/wanted/take`), starts `claude_code_writer.py` on a list of
+   that one word (`headwords/wanted-<lang>.json`, there only while the writer runs), so the prompt,
+   the model (Opus at high effort), the gate and the gateway are the ones every entry has. A word
+   already written and not yet published is not written again.
+3. **It publishes that one entry at once.** `ingest_v4.clean_entry` and `repair_v4.clean_faults`
+   for the one word, then `publish_entries.send`. The whole-language ingest takes 70 s and 490 MB
+   for English, too much to run for a word. What the short way leaves out is what needs every word
+   at once (two spellings of one word, aliases); the ordinary ingest reads the entry on its next
+   pass and publishes it again if that changed anything.
+4. **The publication closes the request**, whoever published it, and the reader's screen, which
+   asks every six seconds how the request stands, shows the entry.
+
+What can go otherwise:
+
+- **The word cannot be written** (the writers' gate stops it, the writer answers that it is no
+  word): the service is told (`/wanted/failed`) and the reader sees "has no entry yet" as before.
+- **Something got in the way** (the gateway is held, the entry came broken and waits for the
+  mender, the writer was not done in 12 minutes): nothing is told. The service hands a word out
+  again 15 minutes after it was taken (`WANTED_WRITING_TIME`) and gives it up after three tries.
+- **Spending.** The service hands out at most 300 words a day (`WANTED_DAILY_ALLOWANCE`); past
+  that a reader is told the word is in line, and it is written the next day. Every call goes
+  through the gateway, so the Entries page's switches and the plan's ceilings hold it like any
+  writer. The cache identity is the writer's own: the entry file of the word under
+  `out/cc-claude-opus-5-5-v4/<lang>/`, so a word is paid for once.
+
+Measured on the owner's machine on 4 December 2026: *doomscroll* (English, not written before) was
+on the reader's screen 23 s after the request, 10.7 s of it the model, for $0.0088. On the Oracle
+host the call shares the `asks` container (four at once) with the writers of the lists and has no
+place ahead of them, so a wait there can be longer.
+
+It runs as `lexicon/host/answer-wanted` on the Oracle host (infra's
+`almonium-lexicon-wanted.service`, always up, publishing to `lexicon.almonium.com`) and as the
+user unit of `lexicon/systemd/` on the owner's machine for the local service. Adding a script to
+`lexicon/` changes ingest's code mark, so the pass after this one derived every entry again, once.
+
+Not built: a judge for the spellings Wiktionary does not know (step 3 of the backend's "When the
+dictionary has no entry"), a rule for who may ask (today every reader, signed in or not), and a
+place ahead of the list writers in the `asks` container.
+
 ## When the dictionary has no entry
 
 This part is about the product backend and the dictionary service, and stays in the backend's

@@ -18,5 +18,7 @@ db.sqlite3
 # The dictionary scripts' data, built or written on the host and never kept here: the entries
 # (their own repository, almonium-lexicon-data, has out/ as its work tree) and the downloaded tables.
 lexicon/out
+# the one word answer_wanted.py starts the writer on, there only while it runs
+lexicon/headwords/wanted-*.json
 lexicon/wiktionary
 lexicon/wikipron
