@@ -369,29 +369,55 @@ def sync_with(peer: str, *, dry_run: bool = False) -> SyncRun:
 
 
 def _push_cover_decisions(current: Pass, client) -> None:
-    """Hand the peer every cover decision it has not taken yet (catalog/covers.py). Only the
-    side that pushes does this: covers are judged where it runs. One that fails is said in the
-    pass and tried again on the next; it holds no book up."""
-
-    from almonium_studio.catalog.models import CoverDecision
+    """Hand the peer every cover decision it has not taken yet: what ``send_cover_decisions``
+    could not deliver when the decision was made. It holds no book up."""
 
     if not settings.SYNC_PUSH or current.dry_run:
         return
+    sent, failed = _hand_cover_decisions(current.peer, client)
+    for slug in sent:
+        current.note("covers_sent", slug)
+    for slug in failed:
+        current.note("covers_failed", slug)
+
+
+def _hand_cover_decisions(peer: str, client) -> tuple[list[str], list[str]]:
+    from almonium_studio.catalog.models import CoverDecision
+
+    sent: list[str] = []
+    failed: list[str] = []
     for kept in CoverDecision.objects.all():
         stamp = kept.decided_at.isoformat()
-        if kept.sent_to.get(current.peer) == stamp:
+        if kept.sent_to.get(peer) == stamp:
             continue
         try:
             client.cover_decision({"decision": kept.decision, "decided_at": stamp})
         except PromotionError as error:
-            logger.warning(
-                "Cover decision for %s not taken by %s: %s", kept.work_slug, current.peer, error
-            )
-            current.note("covers_failed", kept.work_slug)
+            logger.warning("Cover decision for %s not taken by %s: %s", kept.work_slug, peer, error)
+            failed.append(kept.work_slug)
             continue
-        kept.sent_to[current.peer] = stamp
+        kept.sent_to[peer] = stamp
         kept.save(update_fields=["sent_to", "updated_at"])
-        current.note("covers_sent", kept.work_slug)
+        sent.append(kept.work_slug)
+    return sent, failed
+
+
+def send_cover_decisions() -> None:
+    """Right after a cover is decided on the side that pushes (catalog/covers.py): hand every
+    peer what it has not taken, without waiting for a pass. A peer that cannot be reached is
+    logged; the next pass tries again."""
+
+    from almonium_studio.catalog.promotion_client import PromotionClient
+
+    if not settings.SYNC_PUSH:
+        return
+    for peer in peers():
+        try:
+            target = promotion_target(peer)
+            if target is not None:
+                _hand_cover_decisions(peer, PromotionClient(target))
+        except Exception:  # the decision is kept either way; a pass delivers it later
+            logger.exception("Cover decisions could not be sent to %s", peer)
 
 
 def _finish(current: Pass, status: str, note: str) -> SyncRun:

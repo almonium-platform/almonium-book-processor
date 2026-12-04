@@ -123,8 +123,9 @@ judge's plan is signed in (the laptop), once per work.
 ### Cover decisions travel with the pass
 
 A cover is judged once, on the laptop, and paid for once. The decision (the chosen Commons
-file, the focus point, the reason) is kept in `CoverDecision` and each pass of the side that
-pushes (`SYNC_PUSH`) hands the peer every decision it has not taken yet
+file, the focus point, the reason) is kept in `CoverDecision`. The side that pushes (`SYNC_PUSH`)
+hands it to its peers the moment it is made (`sync.send_cover_decisions`), so it does not wait
+for the paused book sync, and each pass hands over whatever a peer has not taken yet
 (`POST /api/v1/internal/promotions/cover-decisions/`). The peer keeps it and tells its own API
 and its mirrors, which fetch the file from Commons themselves; no model is asked there. A
 decision made again is sent again; one the peer could not take is tried on the next pass and

@@ -450,6 +450,9 @@ def choose_cover(
         decision["reason"] = " ".join(note for note in notes if note)[:1000]
     status = tell(decision)
     keep(decision)
+    from almonium_studio.catalog.sync import send_cover_decisions
+
+    send_cover_decisions()  # the deployed studio hears now, not at the next pass
     return {"status": status, "reason": decision["reason"] or "", "cost_usd": cost}
 
 

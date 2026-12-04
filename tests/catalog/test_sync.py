@@ -690,3 +690,21 @@ def test_a_received_cover_decision_is_kept_and_told_without_asking_a_model(monke
     assert again.json()["taken"] is False and bad.status_code == 400
     assert told == [DECISION]
     assert CoverDecision.objects.get().work_slug == "frankenstein"
+
+
+@pytest.mark.django_db
+def test_a_cover_decision_goes_to_the_peers_the_moment_it_is_made(peer, settings, monkeypatch):
+    from almonium_studio.catalog import covers
+
+    covers.keep(DECISION)
+    sync.send_cover_decisions()
+    assert not hasattr(peer, "covers")  # a side that only pulls sends nothing
+
+    settings.SYNC_PUSH = True
+    sync.send_cover_decisions()
+    sync.send_cover_decisions()
+    assert [row["decision"]["workSlug"] for row in peer.covers] == ["frankenstein"]
+
+    monkeypatch.setattr(sync, "promotion_target", lambda name: 1 / 0)
+    covers.keep({**DECISION, "workSlug": "dracula"})
+    sync.send_cover_decisions()  # an unreachable peer never fails the decision
