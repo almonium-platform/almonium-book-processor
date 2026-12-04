@@ -128,7 +128,11 @@ def antigravity_meter(
             parts = rest.split("\t")
             if not group.lower().startswith("gemini") or len(parts) < 3:
                 continue
-            used = 100 - int(parts[1].strip().rstrip("%"))
+            share = parts[1].strip().rstrip("%")
+            if not share.isdigit():
+                # a plan without that limit says "disabled" where the share would be
+                continue
+            used = 100 - int(share)
             resets = datetime.fromisoformat(parts[2].strip().replace("Z", "+00:00"))
             which = "week" if "week" in parts[0].lower() else "session"
             meter[f"{which}_percent"] = used

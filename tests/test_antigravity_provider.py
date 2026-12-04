@@ -235,3 +235,17 @@ def test_the_cli_cannot_open_a_browser_to_sign_in(tmp_path, monkeypatch):
         ["sh", "-c", "xdg-open https://accounts.google.com/o/oauth2/auth; sleep 30"], env=env
     )
     assert waiting.wait(timeout=10) != 0
+
+
+def test_a_limit_the_plan_does_not_have_is_left_out_of_the_meter():
+    said = (
+        "Gemini Models\tWeekly Limit Remaining\t0%\t2026-12-08T16:51:18Z\n"
+        "Gemini Models\tFive Hour Limit Remaining\tdisabled\t\n"
+        "Claude and GPT models\tWeekly Limit Remaining\t100%\t2026-12-11T20:58:36Z\n"
+    )
+
+    meter = antigravity_meter(
+        binary="agy", runner=lambda *a, **k: SimpleNamespace(stdout=said, returncode=0)
+    )
+
+    assert meter["week_percent"] == 100 and "session_percent" not in meter
