@@ -5,7 +5,7 @@ what is still to do. Written on 17 November 2026, when the October and November 
 merged into `develop`. Measurements live in the files named under "Numbers"; this page points at
 them and does not repeat them.
 
-**Moved here on 5 December 2026.** Entry generation lived in the backend repository
+**Moved here on 4 December 2026.** Entry generation lived in the backend repository
 (`almonium-be`, `scripts/lexicon_research/`) until then. The scripts the pipeline runs, the prompts,
 the example entries and the tests are in `lexicon/` of this repository now. Left behind, in the
 backend's git history up to the commit that removed the folder: the measurement samples and

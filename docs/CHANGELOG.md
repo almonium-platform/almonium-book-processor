@@ -16,7 +16,7 @@ keeps only what is open. Cross-repository work names its repository.
   the backup repository `almonium-books-laptop`.
 - Entry generation lives here: `lexicon/` (the writers, prompts, checks, ingest, publishing,
   repair, status, the entry schema, their tests) and `docs/LEXICON*.md` came from the backend
-  repository on 5 December 2026. `LEXICON_BACKEND_DIR` is gone; `LEXICON_CHECKOUT_DIR` (this
+  repository on 4 December 2026. `LEXICON_BACKEND_DIR` is gone; `LEXICON_CHECKOUT_DIR` (this
   checkout by default) says where the host runs them. One word list a language,
   `lexicon/headwords/all-<lang>.json`, replaces the 218 old lists.
 - Cover decisions are kept (`CoverDecision`, migration 0065) and the sync pushes them to the

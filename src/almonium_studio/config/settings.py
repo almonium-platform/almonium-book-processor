@@ -457,7 +457,7 @@ FACTORY_ENABLED = env_bool("FACTORY_ENABLED", False)
 # page's Entries tab.
 LEXICON_STATUS_FILE = os.getenv("LEXICON_STATUS_FILE", "")
 # The checkout of this repository whose entry writers the host runs (lexicon/, started by
-# catalog/lexicon_writers.py). The scripts lived in the backend repository until 5 December 2026.
+# catalog/lexicon_writers.py). The scripts lived in the backend repository until 4 December 2026.
 LEXICON_CHECKOUT_DIR = os.getenv("LEXICON_CHECKOUT_DIR", str(BASE_DIR))
 # Optional ElevenLabs key for reading its monthly TTS character meter on the dashboard;
 # when empty, plan_meter checks <LEXICON_CHECKOUT_DIR>/.env on the owner's host.

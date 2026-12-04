@@ -39,7 +39,7 @@ entries.
 
 `lexicon/` holds the scripts that write, check, mend, ingest and publish
 dictionary entries, their prompts, example entries, word lists and tests. They
-came from the backend repository on 5 December 2026. Read `docs/LEXICON.md`
+came from the backend repository on 4 December 2026. Read `docs/LEXICON.md`
 before changing the shapes, the prompts or the writers.
 
 - They are plain scripts run from the repository root on a host
