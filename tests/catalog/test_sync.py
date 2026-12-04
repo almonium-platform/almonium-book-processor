@@ -178,6 +178,47 @@ def test_a_fingerprint_is_kept_until_the_edition_changes(django_assert_max_num_q
     assert sync.fingerprints([edition], budget_seconds=0)[edition.id] is None
 
 
+@pytest.mark.parametrize(
+    "change",
+    [
+        # a delete leaves no newer updated_at behind: the change the prune of 3 December made
+        lambda book: book.blocks.last().delete(),
+        # a bulk update leaves updated_at alone
+        lambda book: book.blocks.update(text="Rewritten in bulk."),
+        # a bulk delete of artifacts, as the prune does it
+        lambda book: book.blocks.filter(sequence__gt=0).delete(),
+    ],
+    ids=["delete", "bulk-update", "bulk-delete"],
+)
+def test_a_change_no_timestamp_shows_is_noted_and_the_fingerprint_computed_again(change):
+    """4 December 2026: a quarter of the laptop's stored fingerprints were stale, because a
+    change was read from the newest updated_at, and the sync pushed the same ten books on every
+    pass. The database now notes every change to what the fingerprint covers."""
+
+    book = build_edition(slug="noted-en", status=Edition.Status.PUBLISHED)
+    before = sync.fingerprints([book], budget_seconds=60)[book.id]["fingerprint"]
+    assert sync.fingerprints([book], budget_seconds=0)[book.id]["fingerprint"] == before
+
+    change(book)
+
+    assert sync.fingerprints([book], budget_seconds=0)[book.id] is None  # noted, not yet known
+    after = sync.fingerprints([book], budget_seconds=60)[book.id]["fingerprint"]
+    assert after != before
+    assert after == sync.compute_fingerprint(Edition.objects.get(id=book.id))
+    assert sync.fingerprints([book], budget_seconds=0)[book.id]["fingerprint"] == after
+
+
+def test_a_computed_fingerprint_clears_its_own_notes_and_no_other_editions():
+    from almonium_studio.catalog.models import EditionChange
+
+    first = build_edition(slug="first-en", status=Edition.Status.PUBLISHED)
+    second = build_edition(slug="second-en", status=Edition.Status.PUBLISHED)
+    sync.fingerprints([first], budget_seconds=60)
+
+    assert not EditionChange.objects.filter(edition_id=first.id).exists()
+    assert EditionChange.objects.filter(edition_id=second.id).count() == 1  # settled to one
+
+
 def test_the_listing_offers_fingerprints_and_the_removals_that_spread():
     edition = build_edition(slug="listed-en", status=Edition.Status.PUBLISHED)
     sync.fingerprints([edition], budget_seconds=60)

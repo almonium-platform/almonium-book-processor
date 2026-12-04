@@ -57,8 +57,18 @@ Each environment keeps, per peer and edition, the fingerprint both held when the
 carries it, without what each environment keeps for itself: its publication status, its last
 save, the name its storage gave the source file, and who reviewed it by username. A copy that
 landed unchanged fingerprints the same as its origin. Computing it takes seconds on a long
-book, so it is kept (`EditionFingerprint`) with the change it was computed for and computed
-again only after the edition changes.
+book (all 549 of the laptop's books: six minutes), so it is kept (`EditionFingerprint`) and
+computed again only after the database has noted a change to the edition.
+
+The notes are written by the database itself (`EditionChange`, triggers from migration 0066,
+`catalog/change_notes.py`): any insert, update or delete on the edition or on a table its
+fingerprint covers records the edition's id, bulk updates and deletes included. A pass reads
+the notes, computes those editions again and deletes the notes it read; a change landing
+meanwhile keeps its note for the next pass. Until 4 December 2026 a change was read from the
+newest `updated_at` instead, which a delete or a bulk update never moves: 139 of the laptop's
+549 stored fingerprints were stale (the prune of 3 December deleted rows they covered), and
+each pass pushed the same ten books, which production already held exactly, because the stale
+fingerprint never matched.
 
 | Here | There | The pass |
 |---|---|---|

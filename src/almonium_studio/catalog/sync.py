@@ -36,6 +36,7 @@ from django.utils.dateparse import parse_datetime
 
 from almonium_studio.catalog.models import (
     Edition,
+    EditionChange,
     EditionFingerprint,
     EditionTombstone,
     PipelineRun,
@@ -94,71 +95,53 @@ def compute_fingerprint(edition: Edition) -> str:
     return hashlib.sha256(_canonical(_content(section))).hexdigest()
 
 
-def markers(editions: list[Edition]) -> dict[Any, datetime]:
-    """The last change of each edition, as cheaply as it can be read: a save, a revision, an
-    artifact. A fingerprint computed at the same marker is still good."""
+def _settle_notes() -> None:
+    """One change note per edition is all a pass needs, and a deleted edition needs none."""
 
     from django.db.models import Max
 
-    from almonium_studio.catalog import models
-    from almonium_studio.catalog.release_state import _local_changed_at
-
-    changed = _local_changed_at(editions)
-    ids = [edition.id for edition in editions]
-    # the fingerprint covers these too (promotion.EDITION_TABLES): a finished review run, a
-    # finding applied or a sign-off changed it without moving the marker, so the stored
-    # fingerprint went stale and a book in step was pushed again on every pass (2 December 2026)
-    for model, column in (
-        (models.PipelineRun, "edition_id"),
-        (models.TextQualityFinding, "edition_id"),
-        (models.QAWarning, "edition_id"),
-        (models.ReviewDecision, "edition_id"),
-        (models.GlossNote, "edition_id"),
-        (models.AlignmentGroupReview, "target_edition_id"),
-        (models.ChapterAlignment, "target_edition_id"),
-        (models.BlockAlignment, "target_edition_id"),
-    ):
-        for row in (
-            model.objects.filter(**{f"{column}__in": ids})
-            .values(column)
-            .annotate(last=Max("updated_at"))
-        ):
-            edition_id, last = row[column], row["last"]
-            if last and (edition_id not in changed or last > changed[edition_id]):
-                changed[edition_id] = last
-    return changed
+    latest = EditionChange.objects.values("edition_id").annotate(last=Max("id")).values("last")
+    EditionChange.objects.exclude(id__in=latest).delete()
+    EditionChange.objects.exclude(edition_id__in=Edition.objects.values("id")).delete()
 
 
 def fingerprints(editions: list[Edition], *, budget_seconds: float = 0) -> dict[Any, dict]:
     """Each edition's fingerprint and when its content last changed, or None while not known.
 
-    Editions whose stored fingerprint is older than their last change are computed again,
-    while ``budget_seconds`` lasts; the rest wait for the next pass.
+    A stored fingerprint stands until the database notes a change to the edition
+    (``EditionChange``); those editions are computed again while ``budget_seconds`` lasts, and
+    the rest are None until a later pass. The notes are read before the content, and only the
+    notes read are deleted, so a change landing during the computation stays noted.
     """
 
     import time
 
     started = time.monotonic()
-    marked = markers(editions)
-    stored = {
-        row.edition_id: row
-        for row in EditionFingerprint.objects.filter(edition_id__in=[e.id for e in editions])
-    }
+    ids = [edition.id for edition in editions]
+    if budget_seconds > 0:
+        _settle_notes()
+    noted: dict[Any, list[int]] = {}
+    for note_id, edition_id in EditionChange.objects.filter(edition_id__in=ids).values_list(
+        "id", "edition_id"
+    ):
+        noted.setdefault(edition_id, []).append(note_id)
+    stored = {row.edition_id: row for row in EditionFingerprint.objects.filter(edition_id__in=ids)}
     known: dict[Any, dict] = {}
     for edition in sorted(editions, key=lambda item: item.word_count or 0):
-        marker = marked.get(edition.id) or edition.updated_at
         row = stored.get(edition.id)
-        if row is None or row.marker < marker:
+        if row is None or edition.id in noted:
             if time.monotonic() - started >= budget_seconds:
                 known[edition.id] = None
                 continue
+            edition.refresh_from_db()  # the instance may predate the note
             fingerprint = compute_fingerprint(edition)
-            # the content changed when the fingerprint did, not at every save
-            changed_at = marker if row is None or row.fingerprint != fingerprint else row.changed_at
+            now = timezone.now()
+            changed_at = now if row is None or row.fingerprint != fingerprint else row.changed_at
             row, _ = EditionFingerprint.objects.update_or_create(
                 edition=edition,
-                defaults={"fingerprint": fingerprint, "marker": marker, "changed_at": changed_at},
+                defaults={"fingerprint": fingerprint, "marker": now, "changed_at": changed_at},
             )
+            EditionChange.objects.filter(id__in=noted.get(edition.id, [])).delete()
         known[edition.id] = {"fingerprint": row.fingerprint, "changed_at": row.changed_at}
     return known
 

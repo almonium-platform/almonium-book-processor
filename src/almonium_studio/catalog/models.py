@@ -1594,20 +1594,38 @@ class EditionFingerprint(models.Model):
     """The digest an edition is advertised under to the environments it syncs with.
 
     It is the fingerprint its promotion bundle would carry (``promotion._fingerprint``), which
-    takes seconds on a long book (Bleak House: ten), so it is kept here with the change it was
-    computed for (``marker``) and computed again only once the edition has changed. A table of
-    its own, because saving it on the edition would move the edition's ``updated_at`` and with
-    it the marker.
+    takes seconds on a long book (Bleak House: ten), so it is kept here and computed again only
+    once the database has noted a change to the edition (``EditionChange``). A table of its
+    own, because saving it on the edition would itself be noted as a change.
     """
 
     edition = models.OneToOneField(
         Edition, related_name="sync_fingerprint", on_delete=models.CASCADE, primary_key=True
     )
     fingerprint = models.CharField(max_length=64)
+    # when it was last computed; no longer read (the change notes decide), kept so the build
+    # still running beside a new one during a rollout finds its column
     marker = models.DateTimeField()
-    # when the content last changed: the marker at which the fingerprint last took a new value
+    # when the content last changed: the computation at which the fingerprint took a new value
     changed_at = models.DateTimeField()
     computed_at = models.DateTimeField(auto_now=True)
+
+
+class EditionChange(models.Model):
+    """A note that something in an edition's fingerprint changed, written by the database.
+
+    Database triggers (migration 0066, ``catalog/change_notes.py``) add one for every insert,
+    update or delete on the edition and on every table its fingerprint covers
+    (``promotion.EDITION_TABLES``), bulk updates and deletes included. Until 4 December 2026 a
+    change was read from the newest ``updated_at``, which a delete or a bulk update never
+    moves: a quarter of the laptop's stored fingerprints were stale and the sync pushed the
+    same ten books on every pass. A fingerprint is computed again while a note for its edition
+    remains; the notes it was computed after are then deleted.
+    """
+
+    id = models.BigAutoField(primary_key=True)
+    # no foreign key: the note of a deleted edition outlives it until the next pass
+    edition_id = models.UUIDField(db_index=True)
 
 
 class SyncPeerEdition(TimestampedModel):
