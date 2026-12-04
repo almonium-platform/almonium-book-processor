@@ -138,6 +138,12 @@ seams between them were not.
   vault schemas, and encrypted values synchronized without exposing secrets.
 - Stage files explicitly and commit verified changes as focused commits. Keep
   coordinated commits separate per repository and report each hash.
+- Push when done. After a verified commit, push it to `develop` without asking
+  first: the owner wants finished work deployed, and a commit left local slows
+  everyone down. A push also carries any other unpushed commits on `develop`;
+  that is expected. If the remote moved, rebase onto it and push. Stop to ask
+  only when you know the push would ship something broken or half-done. Never
+  force-push a shared branch, and never merge into a `main` the pipeline owns.
 - Never ship a UI change unseen. After changing a template, static file or
   anything else the admin renders, rebuild the stack, open the affected page
   in a browser as a staff user and look at it: layout, spacing, what a page
