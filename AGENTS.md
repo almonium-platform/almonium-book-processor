@@ -191,6 +191,26 @@ seams between them were not.
   `docker compose up -d --build web worker`. Environment-only changes need just
   `docker compose up -d web worker`. Report that you did it.
 
+## Deliver quickly
+
+The owner waits on every change, so the time from request to running result
+is a priority (4 December 2026, after a one-hour move that was mostly waiting).
+
+- A push to `develop` deploys production: 6 to 7 minutes when only `src/`
+  changed. One push per change. Fold follow-up fixes into the work before
+  pushing, and do not push a docs-only or cosmetic commit on its own; let it
+  ride with the next real change.
+- A change to `pyproject.toml` or `Dockerfile` rebuilds the dependencies image
+  for ARM under emulation: 30 minutes and more. Do not touch either unless the
+  image needs it, and say so before pushing when it does.
+- The full test suite takes over ten minutes. Run the affected tests while
+  working and the full suite once before the push, in the background.
+- Do not sit waiting on a pipeline or a long job: check what can be checked
+  meanwhile, and say what is being waited on and for how long.
+- Before moving a folder or data, look for state remembered by path (the
+  dictionary's status cache is one) and carry it over, or the first run
+  recomputes everything.
+
 ## Current verification
 
 The canonical local checks are:
