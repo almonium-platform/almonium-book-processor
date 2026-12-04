@@ -203,9 +203,11 @@ is a priority (4 December 2026, after a one-hour move that was mostly waiting).
   changed. One push per change. Fold follow-up fixes into the work before
   pushing, and do not push a docs-only or cosmetic commit on its own; let it
   ride with the next real change.
-- A change to `pyproject.toml` or `Dockerfile` rebuilds the dependencies image
-  for ARM under emulation: 30 minutes and more. Do not touch either unless the
-  image needs it, and say so before pushing when it does.
+- A change to the `Dockerfile`, or to `dependencies` or the `worker` group in
+  `pyproject.toml`, rebuilds the dependencies image for ARM under emulation:
+  30 minutes and more. Say so before pushing one. Other edits to
+  `pyproject.toml` do not (the image's tag is a hash of those lists and the
+  Dockerfile, `reusable-build.yaml`).
 - The full test suite takes over ten minutes. Run the affected tests while
   working and the full suite once before the push, in the background.
 - Do not sit waiting on a pipeline or a long job: check what can be checked

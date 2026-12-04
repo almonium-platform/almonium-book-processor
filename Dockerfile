@@ -27,7 +27,9 @@ ENV PYTHONPATH=/app/src
 
 WORKDIR /app
 
-COPY README.md ./
+# the dependencies image is reused while the dependency lists stand, so its copy of this
+# file may be older than the checkout: the package is installed from the current one
+COPY pyproject.toml README.md ./
 COPY src ./src
 COPY manage.py ./
 
