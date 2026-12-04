@@ -63,6 +63,9 @@ _gate, _checked, _stopped = threading.Lock(), 0.0, False
 STOP_FILE = ""  # --stop-file: once it exists the calls in flight are finished and no other is made
 EVIDENCE = False  # --evidence: Wiktionary's record of the word is shown in the request (wiktionary.py)
 TRIAL_FOLDER = ""  # --out: write under out/<name>/ and not among the dictionary's entries
+# answer_wanted.py sets it: a reader is waiting for this word, so the call goes to the gateway's live line and a
+# call that is held or fails is not waited out here (the dictionary service hands the word out again)
+LIVE = False
 
 
 def stopping():
@@ -120,14 +123,18 @@ def through_gateway(model, effort, lang, system, row, prompt, d, f, about_eviden
     while True:
         t0 = time.time()
         try:
-            entry, usage = review_v4.ask_gateway(f"claude:{model}:{effort}", prompt, system, GATEWAY_SCHEMA, purpose="lexicon_entry", prompt_cache=True)
+            entry, usage = review_v4.ask_gateway(f"claude:{model}:{effort}", prompt, system, GATEWAY_SCHEMA, purpose="lexicon_entry", prompt_cache=True, live=LIVE)
             break
         except review_v4.Wall as held:
+            if LIVE:
+                raise
             print(f"held at {row['headword']} ({str(held)[:100]!r}); waiting ten minutes", flush=True)
         except RuntimeError as broken:
             if UNUSABLE.search(str(broken)):  # paid and not an entry: asking again at once would buy the same; the next run asks
                 print(f"cc-{model}{WRITER_SUFFIX} {lang} {row['headword']:22} unusable answer ({str(broken)[:100]!r})", flush=True)
                 return "error"
+            if LIVE:
+                raise
             retries += 1
             if retries > 144:
                 print(f"giving up for this run at {row['headword']}: {str(broken)[:120]!r}", flush=True)
@@ -242,47 +249,53 @@ def write_one(model, effort, lang, system, row, pause_session=70, stop_week=0, r
     return status
 
 
-ap = argparse.ArgumentParser()
-ap.add_argument("--model", default="opus")
-ap.add_argument("--effort", default="high")
-ap.add_argument("--langs", default=",".join(TARGET_LANGUAGES))
-ap.add_argument("--limit", type=int, default=0)
-ap.add_argument("--workers", type=int, default=2)
-ap.add_argument("--headwords", default="", help="a tranche name: reads headwords/<name>-<lang>.json")
-ap.add_argument("--pause-session", type=int, default=70, help="wait while this percent of the 5-hour session is used")
-ap.add_argument("--stop-week", type=int, default=0, help="stop for good at this percent of the week; 0 never stops")
-ap.add_argument("--no-gate", action="store_true", help="write inflected forms too, without asking the Wiktionary index")
-ap.add_argument("--names", action="store_true", help="write headwords that are only proper names too (people, towns, firms)")
-ap.add_argument("--rewrite-older", action="store_true", help="write words that have an older entry too (the mender's rewrite list)")
-ap.add_argument("--evidence", action="store_true", help="show the writer what Wiktionary states of the word (for a prompt version that says how to use it)")
-ap.add_argument("--out", default="", help="a trial: write under out/<name>/ (a name beginning review-), also words that have an entry already")
-ap.add_argument("--stop-file", default="", help="once this file exists, finish the calls in flight and make no other: a stop that loses no paid answer")
-a = ap.parse_args()
-for _lang in a.langs.split(","):
-    if _lang not in TARGET_LANGUAGES + PILOT_LANGUAGES:
-        sys.exit(f"{_lang} is not a target language; entries are written for {', '.join(TARGET_LANGUAGES)}, and for {', '.join(PILOT_LANGUAGES)} on trial")
-GATE = not a.no_gate
-lemma_gate.names(a.names)
-REWRITE_OLDER = a.rewrite_older
-STOP_FILE = a.stop_file
-EVIDENCE = a.evidence
-if a.out and not a.out.startswith("review-"):
-    sys.exit("--out takes a folder name that begins review-: any other would be read as a writer's or an older writer's entries")
-TRIAL_FOLDER = a.out
-if GATE:
-    lemma_gate.require(a.langs.split(","))
-for lang in a.langs.split(","):
-    name = f"{a.headwords}-{lang}.json" if a.headwords else f"{lang}.json"
-    if not (HERE / "headwords" / name).exists():
-        print(f"no list headwords/{name}: nothing written for {lang}", flush=True)
-        continue
-    rows = json.loads((HERE / "headwords" / name).read_text())
-    # a row short of a field used to stop the run after its call was paid: the list is read whole before any call
-    if short := [str(r.get("headword")) for r in rows if not {"headword", "zipf", "set"} <= set(r)]:
-        sys.exit(f"headwords/{name}: rows without headword, zipf or set ({', '.join(short[:5])}); nothing written")
-    if a.limit:
-        rows = rows[:a.limit]
-    system = system_prompt(lang)
-    with ThreadPoolExecutor(a.workers) as ex:
-        list(ex.map(lambda r: write_one(a.model, a.effort, lang, system, r, a.pause_session, a.stop_week), rows))
-print("done")
+def main():
+    global GATE, REWRITE_OLDER, STOP_FILE, EVIDENCE, TRIAL_FOLDER
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", default="opus")
+    ap.add_argument("--effort", default="high")
+    ap.add_argument("--langs", default=",".join(TARGET_LANGUAGES))
+    ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--workers", type=int, default=2)
+    ap.add_argument("--headwords", default="", help="a tranche name: reads headwords/<name>-<lang>.json")
+    ap.add_argument("--pause-session", type=int, default=70, help="wait while this percent of the 5-hour session is used")
+    ap.add_argument("--stop-week", type=int, default=0, help="stop for good at this percent of the week; 0 never stops")
+    ap.add_argument("--no-gate", action="store_true", help="write inflected forms too, without asking the Wiktionary index")
+    ap.add_argument("--names", action="store_true", help="write headwords that are only proper names too (people, towns, firms)")
+    ap.add_argument("--rewrite-older", action="store_true", help="write words that have an older entry too (the mender's rewrite list)")
+    ap.add_argument("--evidence", action="store_true", help="show the writer what Wiktionary states of the word (for a prompt version that says how to use it)")
+    ap.add_argument("--out", default="", help="a trial: write under out/<name>/ (a name beginning review-), also words that have an entry already")
+    ap.add_argument("--stop-file", default="", help="once this file exists, finish the calls in flight and make no other: a stop that loses no paid answer")
+    a = ap.parse_args()
+    for _lang in a.langs.split(","):
+        if _lang not in TARGET_LANGUAGES + PILOT_LANGUAGES:
+            sys.exit(f"{_lang} is not a target language; entries are written for {', '.join(TARGET_LANGUAGES)}, and for {', '.join(PILOT_LANGUAGES)} on trial")
+    GATE = not a.no_gate
+    lemma_gate.names(a.names)
+    REWRITE_OLDER = a.rewrite_older
+    STOP_FILE = a.stop_file
+    EVIDENCE = a.evidence
+    if a.out and not a.out.startswith("review-"):
+        sys.exit("--out takes a folder name that begins review-: any other would be read as a writer's or an older writer's entries")
+    TRIAL_FOLDER = a.out
+    if GATE:
+        lemma_gate.require(a.langs.split(","))
+    for lang in a.langs.split(","):
+        name = f"{a.headwords}-{lang}.json" if a.headwords else f"{lang}.json"
+        if not (HERE / "headwords" / name).exists():
+            print(f"no list headwords/{name}: nothing written for {lang}", flush=True)
+            continue
+        rows = json.loads((HERE / "headwords" / name).read_text())
+        # a row short of a field used to stop the run after its call was paid: the list is read whole before any call
+        if short := [str(r.get("headword")) for r in rows if not {"headword", "zipf", "set"} <= set(r)]:
+            sys.exit(f"headwords/{name}: rows without headword, zipf or set ({', '.join(short[:5])}); nothing written")
+        if a.limit:
+            rows = rows[:a.limit]
+        system = system_prompt(lang)
+        with ThreadPoolExecutor(a.workers) as ex:
+            list(ex.map(lambda r: write_one(a.model, a.effort, lang, system, r, a.pause_session, a.stop_week), rows))
+    print("done")
+
+
+if __name__ == "__main__":
+    main()

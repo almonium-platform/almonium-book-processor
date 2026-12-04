@@ -5,11 +5,15 @@ A reader looks up a word the dictionary would write and has not. The dictionary 
 of wanted words (one row a word, however many readers ask) and the reader's screen waits. This program asks
 the service for the oldest of them, a word at a time, and for each:
 
-- has the dictionary's own writer write it (claude_code_writer.py on a list of that one word, through the
-  gateway like every writer, so the entry is the one the word would have got in its turn);
+- has the dictionary's own writer write it (claude_code_writer.write_one, loaded here once and not started for
+  every word, so the entry is the one the word would have got in its turn), through the gateway's live line: the
+  call is marked as one somebody waits on, and the studio hands it to the worker kept for such calls;
 - derives the clean entry from it the way ingest does for one word (ingest_v4.clean_entry) and checks it
   against the schema;
 - publishes that one entry to the service, which closes the request and shows the reader the entry.
+
+Nothing here asks on a timer. The request for the next word is held open by the service and answered the moment a
+reader's lookup wants one; with nothing wanted it comes back empty after HOLD seconds and is sent again.
 
 The ordinary passes still come by: the written entry is shared by the data sync, and the next ingest reads it
 beside every other word (which lexemes are one word under two spellings is a question about all of them) and
@@ -27,7 +31,7 @@ import argparse
 import hashlib
 import hmac
 import json
-import subprocess
+import os
 import sys
 import time
 from datetime import datetime, timezone
@@ -38,12 +42,11 @@ import requests
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "out"
 HEADWORDS = HERE / "headwords"
-LIST = "wanted"  # headwords/wanted-<lang>.json: the one word the writer is started on, there while it runs
+LIST = "wanted"  # the set a wanted word's entry is written under (its meta.json says so)
 WANTED = "/internal/lexicon/wanted"
 TIMEOUT = 60
-# The writer waits out a held gateway for hours, which suits a list and not a reader: past this the word is
-# left, and the service hands it out again.
-WRITING_TIME = 12 * 60
+HOLD = 25  # seconds the service keeps the request for the next word open; it answers the moment one is wanted
+UNHELD_PAUSE = 2  # a service that answered "nothing" at once did not hold the request: wait this long, then ask again
 
 
 class Refused(Exception):
@@ -73,9 +76,10 @@ def post(backend, secret, path, payload):
     return response.json()
 
 
-def take(backend, secret, limit=1):
-    """The oldest wanted words, now this writer's: [{"id", "language", "word"}]."""
-    return post(backend, secret, f"{WANTED}/take", {"limit": limit})["words"]
+def take(backend, secret, limit=1, hold=0):
+    """The oldest wanted words, now this writer's: [{"id", "language", "word"}]. With none wanted the service keeps
+    the request open for `hold` seconds and answers the moment one is."""
+    return post(backend, secret, f"{WANTED}/take", {"limit": limit, "hold": hold})["words"]
 
 
 def refuse(backend, secret, wanted_id, reason):
@@ -116,29 +120,40 @@ def written(lang, word):
     return found
 
 
+_writer = {}  # the writer and the language its gate is loaded for
+
+
+def writer_for(lang):
+    """The dictionary's writer, loaded once, with the gate's table of the language in hand. A language's table is
+    some 330 MB and takes three seconds to read, so the one last used is kept and another takes its place."""
+    if "module" not in _writer:
+        import claude_code_writer
+
+        claude_code_writer.LIVE = True  # the call goes to the gateway's live line and is not waited out when held
+        claude_code_writer.REWRITE_OLDER = True  # a word with only an older entry is written afresh: a reader waits
+        _writer["module"] = claude_code_writer
+    if _writer.get("lang") != lang:
+        import lemma_gate
+        from prompting import system_prompt
+
+        for cached in (lemma_gate.load, lemma_gate.kinds):
+            cached.cache_clear()
+        lemma_gate.require([lang])
+        _writer["lang"], _writer["system"] = lang, system_prompt(lang)
+    return _writer["module"], _writer["system"]
+
+
 def write(lang, word, model, effort):
-    """Have the dictionary's writer write the one word. Returns what it printed last about it."""
-    HEADWORDS.mkdir(exist_ok=True)
-    one = HEADWORDS / f"{LIST}-{lang}.json"
-    one.write_text(json.dumps([row(lang, word)], ensure_ascii=False) + "\n", encoding="utf-8")
-    command = [sys.executable, str(HERE / "claude_code_writer.py"), "--model", model, "--effort", effort, "--langs", lang,
-               "--headwords", LIST, "--workers", "1", "--rewrite-older"]
+    """Have the dictionary's writer write the one word. Returns what the writer said became of it."""
+    import review_v4
+
+    writer, system = writer_for(lang)
     try:
-        done = subprocess.run(command, cwd=HERE.parent, capture_output=True, text=True, timeout=WRITING_TIME, check=False)
-    except subprocess.TimeoutExpired as slow:
-        said = slow.stdout.decode(errors="replace") if isinstance(slow.stdout, bytes) else (slow.stdout or "")
-        raise Later(f"the writer was not done in {WRITING_TIME // 60} minutes: {last_line(said)}") from slow
-    finally:
-        one.unlink(missing_ok=True)
-    said = last_line(done.stdout)
-    if done.returncode != 0:
-        raise Later(f"the writer stopped: {(done.stderr or done.stdout).strip()[-300:]}")
-    return said
-
-
-def last_line(output):
-    lines = [line.strip() for line in (output or "").splitlines() if line.strip() and line.strip() != "done"]
-    return lines[-1][:300] if lines else ""
+        return writer.write_one(model, effort, lang, system, row(lang, word))
+    except review_v4.Wall as held:
+        raise Later(f"the gateway holds the call: {str(held)[:200]}") from held
+    except RuntimeError as broken:
+        raise Later(f"the call failed: {str(broken)[:200]}") from broken
 
 
 def derive(lang, word):
@@ -192,8 +207,8 @@ def answer(backend, secret, wanted, model, effort):
             said = write(lang, word, model, effort)
             publication = derive(lang, word)
         if publication is None:
-            if said.startswith("gate "):
-                raise Refused(f"the writers' gate stops it: {said}")
+            if said == "gated":
+                raise Refused("the writers' gate stops it: Wiktionary does not have it as a word of its own")
             raise Later(f"the writer wrote no entry: {said or 'it said nothing'}")
         publish(backend, secret, publication)
         return f"{lang} {word}: published, {len(publication['entry']['lexemes'])} lexemes, {round(time.time() - began)}s"
@@ -209,21 +224,27 @@ def main():
     ap.add_argument("--backend", default="http://localhost:9996/v1", help="the dictionary service")
     ap.add_argument("--model", default="claude-opus-5-5")
     ap.add_argument("--effort", default="high")
-    ap.add_argument("--pause", type=float, default=5, help="seconds between two looks when nothing is wanted")
     ap.add_argument("--once", action="store_true", help="answer what is wanted now, at most one word, and end")
     a = ap.parse_args()
     sys.path.insert(0, str(HERE))
+    os.chdir(HERE.parent)  # the gate reads its tables from lexicon/ under the checkout
     from studio_env import publisher_secret
 
     secret = publisher_secret()
+    unanswered = 0
     while True:
+        asked = time.time()
         try:
-            words = take(a.backend, secret)
+            words = take(a.backend, secret, hold=0 if a.once else HOLD)
+            unanswered = 0
         except (requests.RequestException, RuntimeError) as unreachable:
             if a.once:
                 sys.exit(f"the dictionary service did not answer: {unreachable}")
-            print(f"the dictionary service did not answer ({str(unreachable)[:200]}); looking again in a minute", flush=True)
-            time.sleep(60)
+            # a rollout of the service cuts the held request: ask again soon, and less often while it stays away
+            unanswered += 1
+            again = min(60, 2 * unanswered)
+            print(f"the dictionary service did not answer ({str(unreachable)[:200]}); asking again in {again} s", flush=True)
+            time.sleep(again)
             continue
         for wanted in words:
             try:
@@ -232,8 +253,8 @@ def main():
                 print(f"{wanted.get('language')} {wanted.get('word')}: left for another try: {type(broken).__name__}: {str(broken)[:300]}", flush=True)
         if a.once:
             return
-        if not words:
-            time.sleep(a.pause)
+        if not words and time.time() - asked < UNHELD_PAUSE:
+            time.sleep(UNHELD_PAUSE)
 
 
 if __name__ == "__main__":

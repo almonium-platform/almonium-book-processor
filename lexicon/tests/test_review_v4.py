@@ -477,6 +477,12 @@ def test_with_its_address_set_the_running_gateway_is_asked_and_waited_for(monkey
     assert [(m, p) for m, p, _ in calls] == [("POST", "/internal/ai-requests/")] + [("GET", "/internal/ai-requests/r1/")] * 3
     assert calls[0][2]["seat"] == "claude-code:claude-opus-5-5:high" and waits == [review_v4.GATEWAY_POLL_S] * 2
 
+    # a request somebody waits on at a screen says so to the studio, and its answer is looked for without the two-second rest
+    answers = iter([{"id": "r2", "status": "queued"}, {"status": "queued"}, {"status": "completed", "text": "{}"}])
+    calls.clear(), waits.clear()
+    review_v4.ask_running_gateway({"seat": "claude-code:claude-opus-5-5:high", "input": "x", "live": True}, send=send, pause=waits.append)
+    assert calls[0][2]["live"] is True and waits == [review_v4.GATEWAY_LIVE_POLL_S]
+
     # the command is not started when the address is set, and a held request is the plan's wall as before
     monkeypatch.setattr(review_v4.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("the command was started")))
     monkeypatch.setattr(review_v4, "ask_running_gateway", lambda request: {"status": "held", "reason": "Claude is off"})

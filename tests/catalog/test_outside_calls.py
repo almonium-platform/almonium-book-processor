@@ -255,6 +255,28 @@ def test_a_queued_request_is_answered_by_a_plan_worker_and_read_back(client, mon
     assert OutsideRequest.objects.get().request == {}
 
 
+def test_a_request_somebody_waits_on_goes_to_the_worker_kept_for_it(monkeypatch, settings):
+    from almonium_studio.catalog.models import OutsideRequest
+
+    settings.LIVE_ASK_QUEUE = "asks-live"
+    sent = []
+    monkeypatch.setattr(
+        "almonium_studio.catalog.tasks.answer_outside_request.apply_async",
+        lambda args, queue: sent.append((args, queue)),
+    )
+    monkeypatch.setattr(
+        "almonium_studio.catalog.tasks.answer_outside_request.delay",
+        lambda request_id: sent.append(([request_id], None)),
+    )
+
+    waited_on = outside_calls.queue({**REQUEST, "live": True})
+    in_its_turn = outside_calls.queue(REQUEST)
+
+    assert sent == [([str(waited_on.id)], "asks-live"), ([str(in_its_turn.id)], None)]
+    # the mark is the asker's and no part of the question: asked in its turn it is the same request
+    assert OutsideRequest.objects.get(id=waited_on.id).request == REQUEST
+
+
 def test_a_queued_request_that_breaks_or_is_held_says_so_to_its_caller(monkeypatch):
     monkeypatch.setattr(
         "almonium_studio.catalog.tasks.answer_outside_request.delay", lambda _id: None

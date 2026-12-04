@@ -176,6 +176,8 @@ def through_gateway(cli, effort, search, schema, check):
 
 
 GATEWAY_WAIT_S, GATEWAY_POLL_S = 2400, 2
+# A request somebody waits on at a screen ("live"): its answer is looked for this often and for no longer than this.
+GATEWAY_LIVE_WAIT_S, GATEWAY_LIVE_POLL_S = 180, 0.25
 
 
 def ask_running_gateway(request, send=None, pause=time.sleep):
@@ -196,22 +198,24 @@ def ask_running_gateway(request, send=None, pause=time.sleep):
 
     send = send or http
     handed = send("POST", "/internal/ai-requests/", request)
+    longest, step = (GATEWAY_LIVE_WAIT_S, GATEWAY_LIVE_POLL_S) if request.get("live") else (GATEWAY_WAIT_S, GATEWAY_POLL_S)
     waited = 0
-    while waited < GATEWAY_WAIT_S:
+    while waited < longest:
         said = send("GET", f"/internal/ai-requests/{handed['id']}/")
         if said.get("status") != "queued":
             return said
-        pause(GATEWAY_POLL_S)
-        waited += GATEWAY_POLL_S
-    raise OSError(f"no plan worker answered within {GATEWAY_WAIT_S // 60} minutes")
+        pause(step)
+        waited += step
+    raise OSError(f"no plan worker answered within {longest // 60} minutes")
 
 
-def ask_gateway(seat, user, system=None, schema=None, purpose="lexicon_review", prompt_cache=False):
+def ask_gateway(seat, user, system=None, schema=None, purpose="lexicon_review", prompt_cache=False, live=False):
     """One call through the studio's gateway: (the answer, what it used). Wall when it holds the call.
-    prompt_cache: the instructions are the same for many requests (a writer's rules), so the provider keeps them cached."""
+    prompt_cache: the instructions are the same for many requests (a writer's rules), so the provider keeps them cached.
+    live: somebody is waiting on the answer at a screen, so the studio hands it to the worker kept for such requests."""
     cli, model, effort, *more = seat.split(":")
     request = {"seat": f"{GATEWAY_PROVIDER[cli]}:{model}:{effort}" + (":search" if "search" in more else ""), "purpose": purpose, "caller": "lexicon_research",
-               "instructions": system or ("You are an editor of dictionaries." if cli == "claude" else ""), "input": user, **({"schema": schema} if schema else {}), **({"prompt_cache": True} if prompt_cache else {})}
+               "instructions": system or ("You are an editor of dictionaries." if cli == "claude" else ""), "input": user, **({"schema": schema} if schema else {}), **({"prompt_cache": True} if prompt_cache else {}), **({"live": True} if live else {})}
     try:
         if os.environ.get("ALMONIUM_GATEWAY_URL"):
             said = ask_running_gateway(request)

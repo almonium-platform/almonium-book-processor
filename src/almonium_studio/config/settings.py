@@ -320,6 +320,11 @@ PLAN_QUEUE = "plans"
 # its own for the questions, name it here and they stop waiting behind a book (production's
 # "asks" container, several at a time). Unset, they go to the plan workers as before.
 ASK_QUEUE = os.getenv("ASK_QUEUE", "").strip() or PLAN_QUEUE
+# A question somebody is waiting on at a screen (a reader's word that has no entry yet) is
+# marked ``live`` by its asker. Where a worker is kept for those alone, name its queue here
+# and such a question never stands behind the list writers' (production's "asks_live"
+# container, one at a time). Unset, it goes where every question goes.
+LIVE_ASK_QUEUE = os.getenv("LIVE_ASK_QUEUE", "").strip() or ASK_QUEUE
 # Where a dictionary writer on this machine reaches this processor's API (lexicon_writers.py).
 # Empty, a writer starts ``manage.py ask`` for each word as before.
 LEXICON_GATEWAY_URL = os.getenv("LEXICON_GATEWAY_URL", "")

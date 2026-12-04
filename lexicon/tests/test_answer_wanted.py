@@ -58,10 +58,10 @@ def test_a_word_written_before_and_never_published_is_not_bought_again(monkeypat
 
 
 def test_a_word_the_gate_stops_is_refused_to_the_service(monkeypatch, told):
-    line = answered(monkeypatch, told, [None, None], said="gate    en doomscroll             a form of doom: not written")
+    line = answered(monkeypatch, told, [None, None], said="gated")
 
     assert told["published"] == []
-    assert told["refused"] == [("0197-wanted", "the writers' gate stops it: gate    en doomscroll             a form of doom: not written")]
+    assert told["refused"] == [("0197-wanted", "the writers' gate stops it: Wiktionary does not have it as a word of its own")]
     assert "not written" in line
 
 
@@ -123,6 +123,55 @@ def test_a_call_to_the_service_is_signed_like_a_publication(monkeypatch):
     monkeypatch.setattr(answer_wanted.requests, "post", post)
 
     assert answer_wanted.take("http://dictionary/v1/", "secret") == [WANTED]
-    assert sent["url"] == "http://dictionary/v1/internal/lexicon/wanted/take" and sent["data"] == b'{"limit":1}'
+    assert sent["url"] == "http://dictionary/v1/internal/lexicon/wanted/take" and sent["data"] == b'{"limit":1,"hold":0}'
     stamp = sent["headers"]["X-Almonium-Studio-Timestamp"]
     assert sent["headers"]["X-Almonium-Studio-Signature"] == hmac.new(b"secret", f"{stamp}.".encode() + sent["data"], hashlib.sha256).hexdigest()
+
+
+def test_the_request_for_the_next_word_is_held_open_by_the_service(monkeypatch):
+    sent = {}
+
+    class Answer:
+        status_code = 200
+
+        def json(self):
+            return {"words": []}
+
+    monkeypatch.setattr(answer_wanted.requests, "post", lambda url, data, headers, timeout: sent.update(data=data, timeout=timeout) or Answer())
+
+    assert answer_wanted.take("http://dictionary/v1", "secret", hold=answer_wanted.HOLD) == []
+    assert json.loads(sent["data"]) == {"limit": 1, "hold": 25}
+    assert sent["timeout"] > answer_wanted.HOLD  # the request outlives the hold, or every quiet half minute would read as a failure
+
+
+def test_the_writer_is_loaded_once_and_its_call_is_not_waited_out(monkeypatch):
+    import types
+
+    import lemma_gate
+    import prompting
+    import review_v4
+
+    loaded, calls = [], []
+
+    def write_one(model, effort, lang, system, row):
+        calls.append((model, effort, lang, system, row["headword"], row["set"]))
+        if row["headword"] == "held":
+            raise review_v4.Wall("Claude is off")
+        return "1 lexemes"
+
+    writer = types.SimpleNamespace(LIVE=False, REWRITE_OLDER=False, write_one=write_one)
+    monkeypatch.setitem(sys.modules, "claude_code_writer", writer)
+    monkeypatch.setattr(answer_wanted, "_writer", {})
+    monkeypatch.setattr(lemma_gate, "require", loaded.append)
+    monkeypatch.setattr(prompting, "system_prompt", lambda lang: f"rules for {lang}")
+    monkeypatch.setattr(answer_wanted, "row", lambda lang, word: {"headword": word, "zipf": 1.0, "set": "wanted"})
+
+    assert answer_wanted.write("en", "doomscroll", "claude-opus-5-5", "high") == "1 lexemes"
+    assert answer_wanted.write("en", "flummox", "claude-opus-5-5", "high") == "1 lexemes"
+    assert answer_wanted.write("de", "Fernweh", "claude-opus-5-5", "high") == "1 lexemes"
+
+    assert writer.LIVE and writer.REWRITE_OLDER
+    assert loaded == [["en"], ["de"]]  # a language's table is read when the language changes, not for every word
+    assert calls[0] == ("claude-opus-5-5", "high", "en", "rules for en", "doomscroll", "wanted")
+    with pytest.raises(answer_wanted.Later, match="the gateway holds the call: Claude is off"):
+        answer_wanted.write("de", "held", "claude-opus-5-5", "high")

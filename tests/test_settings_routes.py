@@ -96,3 +96,20 @@ def test_a_single_question_goes_to_the_plan_workers_unless_a_queue_is_named_for_
 
     assert queue("") == PLAN_QUEUE
     assert queue("asks") == "asks"
+
+
+def test_a_question_somebody_waits_on_has_a_queue_of_its_own_only_where_one_is_named():
+    import os
+    import subprocess
+    import sys
+
+    read = "from almonium_studio.config import settings as s; print(s.LIVE_ASK_QUEUE)"
+
+    def queue(asks, live):
+        env = {**os.environ, "ASK_QUEUE": asks, "LIVE_ASK_QUEUE": live}
+        done = subprocess.run([sys.executable, "-c", read], env=env, capture_output=True, text=True)
+        return done.stdout.strip()
+
+    assert queue("", "") == PLAN_QUEUE
+    assert queue("asks", "") == "asks"
+    assert queue("asks", "asks-live") == "asks-live"

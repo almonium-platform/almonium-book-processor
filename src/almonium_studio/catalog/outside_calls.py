@@ -26,6 +26,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from django.conf import settings
 from django.utils import timezone
 
 from almonium_studio.ai import gateway
@@ -272,8 +273,13 @@ def queue(request: dict[str, Any]):
     if not isinstance(request, dict) or not request.get("seat") or "input" not in request:
         raise Refused("A request is one JSON object with a seat and an input")
     _seat_and_search(request["seat"])  # a seat that cannot be routed is refused now, unpaid
-    row = OutsideRequest.objects.create(request=request)
-    answer_outside_request.delay(str(row.id))
+    # somebody is waiting on this one at a screen: it goes to the worker kept for such questions
+    live = bool(request.get("live"))
+    row = OutsideRequest.objects.create(request={k: v for k, v in request.items() if k != "live"})
+    if live:
+        answer_outside_request.apply_async(args=[str(row.id)], queue=settings.LIVE_ASK_QUEUE)
+    else:
+        answer_outside_request.delay(str(row.id))
     return row
 
 

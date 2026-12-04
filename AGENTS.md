@@ -49,7 +49,8 @@ before changing the shapes, the prompts or the writers.
   (`lexicon/tests`); ruff does not cover them.
 - `lexicon/host/` holds the four programs the server's units run (start the
   writers the Entries page asks for, publish, repair, and write the entries
-  readers are waiting for). Infra installs them from the server's checkout
+  readers are waiting for, whose calls are marked `live` and have a worker of
+  their own, `LIVE_ASK_QUEUE`). Infra installs them from the server's checkout
   and owns only the timers and units.
 - Their data is not in this repository: written entries are `lexicon/out/`,
   the work tree of the private `almonium-lexicon-data` repository; the
