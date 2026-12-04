@@ -4,6 +4,16 @@ Newest first, one entry per day the service changed, with the commits that
 carry the work. Measurements recorded on the day live here too; the backlog
 keeps only what is open. Cross-repository work names its repository.
 
+## 2026-12-04
+
+- The service is Almonium Studio: `studio.almonium.com` and the repository
+  `almonium-studio` (before: `books.almonium.com`, which still answers, and
+  `almonium-book-processor`). It makes the books, answers the dictionary
+  writers' AI calls and runs them from its dashboard. The Python package, the
+  image and the names in infra keep the old name. Infra: `former_hostnames`.
+- The Oracle server sums its written entries for production's Entries page
+  (infra `almonium-lexicon-status.timer`, `LEXICON_STATUS_FILE`).
+
 ## 2026-12-03
 
 - The plans popover became a dashboard entry, "AI on this machine": the

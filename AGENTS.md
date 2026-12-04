@@ -1,6 +1,6 @@
-# Almonium Book Processor Agent Guide
+# Almonium Studio Agent Guide
 
-This repository owns the Python service that ingests, normalizes, reviews, and
+This repository (`almonium-studio`; `almonium-book-processor` until 4 December 2026) owns the Python service that ingests, normalizes, reviews, and
 publishes Almonium book editions. It is a web application with background
 workers, not a collection of one-off conversion scripts. EPUB and TEI P5 XML
 (including ELTeC) are supported source formats. Keep presentation concerns out

@@ -1,8 +1,14 @@
-# Almonium Books
+# Almonium Studio
 
-Almonium Books is the Python service for importing EPUB and TEI editions, reviewing
-normalized content, running slow book-processing jobs, and publishing a stable
-REST representation to Almonium clients.
+Almonium Studio is the Python service where Almonium's content is made. It imports EPUB
+and TEI editions, reviews normalized content, runs slow book-processing jobs and publishes
+a stable REST representation to Almonium clients. It also answers the AI calls of the
+dictionary's entry writers and holds the dashboard that runs them.
+
+Until 4 December 2026 it was "Almonium Books", the repository `almonium-book-processor`
+at `books.almonium.com`. The Python package (`almonium_book_processor`), the container
+image and the names in `../almonium-infra` (roles, containers, databases, vault keys)
+keep the old name.
 
 It is a Django application, not a CLI product. The operator UI is at `/`, the
 Django data admin is at `/admin/`, the REST API is under `/api/v1/`, and the
@@ -357,8 +363,8 @@ UUID on every read. SSH is for operations and debugging, not application access.
 
 ## Deployment
 
-The intended hostnames are `books.almonium.com` and
-`staging.books.almonium.com`. CI builds an immutable ARM64 image and delegates
+Production is `studio.almonium.com` (`books.almonium.com`, its name until 4 December
+2026, still answers) and staging is `staging.books.almonium.com`. CI builds an immutable ARM64 image and delegates
 deployment to `../almonium-infra`, where PostgreSQL/PgBouncer, RabbitMQ,
 Traefik/Porkbun TLS, persistent media, and blue/green web and worker containers
 are configured.
