@@ -43,6 +43,12 @@ dev = [
   "pytest>=8.2,<9",
   "ruff>=0.9,<1",
 ]
+# The dictionary's entry scripts (lexicon/), which run on a host and not in the image. The
+# server installs lexicon/requirements.txt, which names the same packages.
+lexicon = [
+  "requests>=2.31,<3",
+  "wordfreq>=3.1,<4",
+]
 worker = [
   "openai>=2.8,<3",
   # catalog/covers.py lays cover candidates out on contact sheets for the judge.
@@ -95,7 +101,7 @@ packages = ["src/almonium_studio"]
 [tool.pytest.ini_options]
 addopts = "-q"
 DJANGO_SETTINGS_MODULE = "almonium_studio.config.settings"
-testpaths = ["tests"]
+testpaths = ["tests", "lexicon/tests"]
 
 [tool.ruff]
 include = ["src/**/*.py", "tests/**/*.py"]

@@ -587,7 +587,7 @@ ones it had.
     Fable and astra ranked their own adaptations at 1.38 where the others
     put them at 2.6 and 2.9. A single judge's verdict on its own family
     is not evidence.
-  - The same shape as the dictionary entries (`scripts/lexicon_research`
+  - The same shape as the dictionary entries (`lexicon`
     in the backend, 99 German words): the dearest model is best by a
     small margin, never in proportion to its price. The whole comparison
     cost $22 at list on the plans.
@@ -1045,10 +1045,10 @@ rule below names its constant or function.
   ~370) and about USD 250 of Opus 5.5 as the first reviewer: USD 0.40 of Opus per
   Codex dollar, about a third of a $100 Claude week per Codex week. Both Claude
   accounts are on the $100 plan from November 2026 (`pricing.PLAN_WEEK_USD`). The
-  backend's `docs/LEXICON_PLAN_USAGE.md` keeps these numbers with the entry writers'.
+  `docs/LEXICON_PLAN_USAGE.md` keeps these numbers with the entry writers'.
 - **The Operations page shows the dictionary** (16 November 2026, `catalog/lexicon_status.py`,
-  `LEXICON_STATUS_FILE`). The Entries tab reads the JSON the backend's
-  `scripts/lexicon_research/lexicon_status.py` writes on the owner's machine: entries per
+  `LEXICON_STATUS_FILE`). The Entries tab reads the JSON
+  `lexicon/lexicon_status.py` writes on the owner's machine: entries per
   language and writer, model, effort, prompt and schema version, faults, queues left and
   words to mend. Nothing of it is in the database; a deployed processor has no file and
   says so.

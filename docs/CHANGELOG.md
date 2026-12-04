@@ -14,6 +14,11 @@ keeps only what is open. Cross-repository work names its repository.
   names. It makes the books, answers the dictionary writers' AI calls and runs
   them from its dashboard. Kept: the Modal app `almonium-books-embeddings` and
   the backup repository `almonium-books-laptop`.
+- Entry generation lives here: `lexicon/` (the writers, prompts, checks, ingest, publishing,
+  repair, status, the entry schema, their tests) and `docs/LEXICON*.md` came from the backend
+  repository on 5 December 2026. `LEXICON_BACKEND_DIR` is gone; `LEXICON_CHECKOUT_DIR` (this
+  checkout by default) says where the host runs them. One word list a language,
+  `lexicon/headwords/all-<lang>.json`, replaces the 218 old lists.
 - Cover decisions are kept (`CoverDecision`, migration 0065) and the sync pushes them to the
   deployed studio, which tells production's API and staging's without asking a model.
 - The Entries page's publish targets are `local` and `dictionary` (the deployed

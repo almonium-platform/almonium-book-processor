@@ -1,6 +1,6 @@
 """A model call made for work that lives outside this processor, through the same gateway.
 
-The dictionary's review loop is the backend's ``scripts/lexicon_research/review_v4.py``. It
+The dictionary's review loop is ``lexicon/review_v4.py``. It
 used to call the plans' command lines itself, so its calls passed no monthly cap, ignored an
 account the owner had paused and left nothing in the ledger. It now hands each request to
 ``manage.py ask`` (one JSON object in, one out; the contract is in that command), and this

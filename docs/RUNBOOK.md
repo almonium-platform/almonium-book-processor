@@ -47,12 +47,12 @@ here. The laptop and production each show their own.
   remove them and add them again.
 - **A broken entry is mended by the machine that wrote it, by itself.** A
   timer on each (`almonium-lexicon-repair.timer`: the laptop's is in the
-  backend's `scripts/lexicon_research/systemd/`, the Oracle host's in infra)
+  laptop's in `lexicon/systemd/`, the Oracle host's in infra)
   runs `repair_v4.py --mend 20` every ten minutes: a rule first, then a call
   of under a cent for the broken places, then one rewrite, 100 calls a day at
   most. The five-minute sync shares no entry that still waits for a mend.
   "Broken entries" under Entries shows the outcome and the words still out.
-  The backend's `docs/LEXICON.md`, "Broken entries", has the rest.
+  `docs/LEXICON.md`, "Broken entries", has the rest.
 - **Entries reach the dictionary service from the Oracle host, by
   themselves.** Its timer `almonium-lexicon-publish.timer` (infra,
   `ansible/files/lexicon/publish-entries`) ingests and publishes what is new
@@ -140,12 +140,12 @@ Level adaptation can run on one of the owner's plans instead of the API: set
 - **Many books under way.** A step whose job is still queued for a worker is
   given 12 hours (`production.QUEUED_TIMEOUT`) instead of 3 before the book
   is held as "Nothing finished".
-- **The dictionary's state.** Operations → Entries shows what the backend's entry writers
+- **The dictionary's state.** Operations → Entries shows what the entry writers
   have written. The host timer `almonium-lexicon-status.timer` (a user unit in
   `~/.config/systemd/user`, every 5 minutes since 3 December 2026; a run takes about
   30 seconds once its checks are cached) runs the backend's
-  `scripts/lexicon_research/lexicon_status.py`, which writes
-  `scripts/lexicon_research/out/status/status.json`. Each writer's row shows how much of
+  `lexicon/lexicon_status.py`, which writes
+  `lexicon/out/status/status.json`. Each writer's row shows how much of
   its list has an entry, and "Lists" under the writers shows every healthy and rewrite
   list: its words, what is left and how deep it goes in frequency; `compose.yaml` mounts that folder
   read-only into the web container (`LEXICON_STATUS_DIR`, `LEXICON_STATUS_FILE`). A page
@@ -162,8 +162,8 @@ Level adaptation can run on one of the owner's plans instead of the API: set
   timer `almonium-lexicon-writers.timer` (installed with `./plan-service install-lexicon`) runs
   `plan-manage lexicon_writers --reconcile`, which starts each writer that is on as the user
   service `almonium-lexicon-writer@<id>` under `systemd-inhibit`, stops the others, and writes
-  each one's state and last log line back to the page. A writer's log is the backend's
-  `scripts/lexicon_research/out/logs/writer-<id>.log`; one that reaches the end of its list
+  each one's state and last log line back to the page. A writer's log is
+  `lexicon/out/logs/writer-<id>.log`; one that reaches the end of its list
   switches itself off. `systemctl --user list-units 'almonium-lexicon-writer@*'` shows them
   on the host.
 - **Reading the ledger for waste.** The dashboard's "Spend guard" line is the

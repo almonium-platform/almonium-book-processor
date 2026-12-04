@@ -1508,7 +1508,7 @@ class LexiconWriter(TimestampedModel):
     """One writer of dictionary entries, set up and switched on the Operations page.
 
     The entries are written on the owner's machine by the backend's
-    ``scripts/lexicon_research/claude_code_writer.py``, on one Claude account, for one language,
+    ``lexicon/claude_code_writer.py``, on one Claude account, for one language,
     from one headword list. A timer on the host (``manage.py lexicon_writers --reconcile``)
     runs each writer that is on as a systemd user service and stops each one that is off,
     and writes back what the service is doing (catalog/lexicon_writers.py).

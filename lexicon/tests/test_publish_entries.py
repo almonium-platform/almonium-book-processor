@@ -1,0 +1,60 @@
+"""What a backend took before, unchanged since, is not sent to it again."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import publish_entries  # noqa: E402
+
+
+def publication(definition, built_at="2026-12-03T10:00:00+00:00"):
+    entry = {"headword": "lead", "lexemes": [{"senses": [{"definition": definition}]}]}
+    return {"writer": "cc-x-v4", "entry": entry, "meta": {"model": "x"}, "built_at": built_at, "zipf": 4.5}
+
+
+def test_the_fingerprint_follows_the_entry_and_not_the_date_of_its_file():
+    assert publish_entries.fingerprint(publication("to guide")) == publish_entries.fingerprint(
+        publication("to guide", built_at="2027-01-01T00:00:00+00:00")
+    )
+    assert publish_entries.fingerprint(publication("to guide")) != publish_entries.fingerprint(publication("a metal"))
+
+
+def test_only_what_changed_is_owed_and_everything_is_without_the_flag():
+    lead, sign = Path("out/lexicon-s4/en/lead.json"), Path("out/lexicon-s4/en/sign.json")
+    items = [(lead, publication("to guide")), (sign, publication("a mark"))]
+    taken = {"en/lead": publish_entries.fingerprint(publication("to guide")), "en/sign": "an older fingerprint"}
+
+    owed = list(publish_entries.to_send(items, taken, True))
+    assert [key for _, _, key, _ in owed] == ["en/sign"]
+    assert publish_entries.to_send.skipped == 1
+
+    assert len(list(publish_entries.to_send(items, taken, False))) == 2
+
+
+def test_each_backend_has_its_own_memory(tmp_path, monkeypatch):
+    monkeypatch.setattr(publish_entries, "PUBLISHED", tmp_path / "_published")
+    publish_entries.remember("https://staging.api.almonium.com/v1", {"en/lead": "a"})
+
+    assert publish_entries.remembered("https://staging.api.almonium.com/v1") == {"en/lead": "a"}
+    assert publish_entries.remembered("https://api.almonium.com/v1") == {}
+    assert publish_entries.remembered_path("https://api.almonium.com/v1").name == "api-almonium-com-v1.json"
+
+
+def test_a_clean_file_not_written_since_the_backend_took_it_is_not_read(tmp_path, monkeypatch):
+    monkeypatch.setattr(publish_entries, "OUT", tmp_path)
+    monkeypatch.setattr(publish_entries, "CLEAN", tmp_path / "lexicon-s4")
+    folder = tmp_path / "lexicon-s4" / "en"
+    folder.mkdir(parents=True)
+    for word in ("lead", "sign"):
+        (folder / f"{word}.json").write_text('{"headword": "%s", "source": {"writer": "cc-x-v4"}, "lexemes": []}' % word)
+
+    read = [path.stem for path, _ in publish_entries.publications(["en"], 0, untouched=lambda path: path.stem == "lead")]
+
+    assert read == ["sign"] and publish_entries.publications.unread == 1
+
+
+def test_an_entry_read_and_found_the_same_is_told_so_that_it_is_not_read_next_time():
+    lead = Path("out/lexicon-s4/en/lead.json")
+    taken, same = {"en/lead": publish_entries.fingerprint(publication("to guide"))}, []
+
+    assert list(publish_entries.to_send([(lead, publication("to guide"))], taken, True, same=lambda path, key: same.append(key))) == []
+    assert same == ["en/lead"]

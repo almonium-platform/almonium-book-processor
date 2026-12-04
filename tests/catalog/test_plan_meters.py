@@ -237,7 +237,7 @@ def test_elevenlabs_meter_reads_subscription_and_fallback_dotenv(tmp_path, setti
     from almonium_studio.ai.elevenlabs_meter import elevenlabs_api_key, elevenlabs_meter
 
     settings.ELEVENLABS_API_KEY = ""
-    settings.LEXICON_BACKEND_DIR = str(tmp_path)
+    settings.LEXICON_CHECKOUT_DIR = str(tmp_path)
     (tmp_path / ".env").write_text('ELEVENLABS_API_KEY="sk_test_123"\n', encoding="utf-8")
     assert elevenlabs_api_key() == "sk_test_123"
 

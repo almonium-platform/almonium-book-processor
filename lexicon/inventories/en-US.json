@@ -1,0 +1,61 @@
+{
+ "diacritics": [
+  "ˈ",
+  "ˌ",
+  ".",
+  "ː"
+ ],
+ "note": "Hand-written from PHOIBLE and the Chirp 3 HD phoneme tables; first draft 2026-10-03. Symbols are the phonemic set an entry may use; the display and the engine input share it.",
+ "variety": "en-US",
+ "consonants": [
+  "p",
+  "b",
+  "t",
+  "d",
+  "k",
+  "ɡ",
+  "tʃ",
+  "dʒ",
+  "f",
+  "v",
+  "θ",
+  "ð",
+  "s",
+  "z",
+  "ʃ",
+  "ʒ",
+  "h",
+  "m",
+  "n",
+  "ŋ",
+  "l",
+  "ɹ",
+  "j",
+  "w"
+ ],
+ "vowels": [
+  "iː",
+  "ɪ",
+  "ɛ",
+  "æ",
+  "ɑː",
+  "ɔː",
+  "ʊ",
+  "uː",
+  "ʌ",
+  "ə",
+  "ɚ",
+  "ɝ",
+  "eɪ",
+  "aɪ",
+  "ɔɪ",
+  "oʊ",
+  "aʊ"
+ ],
+ "conventions": "Rhotic. Written r is ɹ. Unstressed er is ɚ, stressed is ɝ. The goat vowel is oʊ.",
+ "also": [
+  "i",
+  "u"
+ ],
+ "also_note": "Accepted by the audit though the prompts up to v4.6 do not list them: the weak vowels at the end of happy and in situation, which every learner's dictionary prints. The writers use them of their own accord, rightly."
+}

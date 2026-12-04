@@ -1,0 +1,662 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Lexicon entry, schema version 3 (scoped regions, domains, pronunciation notes, 2026-10-26)",
+ "type": "object",
+ "required": [
+  "language",
+  "headword",
+  "lexemes"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "language": {
+   "type": "string",
+   "pattern": "^[a-z]{2}$"
+  },
+  "headword": {
+   "type": "string",
+   "minLength": 1
+  },
+  "lexemes": {
+   "type": "array",
+   "minItems": 0,
+   "items": {
+    "$ref": "#/$defs/lexeme"
+   }
+  },
+  "reject": {
+   "type": "string",
+   "description": "Set, with lexemes empty, when the headword is not a lemma of the language: an abbreviation, a foreign word, an inflected form (name the lemma), a misspelling."
+  }
+ },
+ "$defs": {
+  "lexeme": {
+   "type": "object",
+   "required": [
+    "lemma",
+    "pos",
+    "kind",
+    "forms",
+    "pronunciations",
+    "senses"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "lemma": {
+     "type": "string",
+     "minLength": 1
+    },
+    "pos": {
+     "type": "string",
+     "enum": [
+      "NOUN",
+      "VERB",
+      "ADJ",
+      "ADV",
+      "PRON",
+      "DET",
+      "ADP",
+      "NUM",
+      "CONJ",
+      "SCONJ",
+      "PART",
+      "INTJ",
+      "PROPN",
+      "AUX"
+     ]
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "word",
+      "phrase"
+     ]
+    },
+    "grammar": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "gender": {
+       "enum": [
+        "Masc",
+        "Fem",
+        "Neut",
+        "Com"
+       ]
+      },
+      "number": {
+       "enum": [
+        "Sing",
+        "Plur"
+       ],
+       "description": "Set only for a noun used in one number: singulare or plurale tantum."
+      },
+      "countability": {
+       "enum": [
+        "Count",
+        "Mass",
+        "Both"
+       ]
+      },
+      "valency": {
+       "enum": [
+        "Tr",
+        "Intr",
+        "Both",
+        "Refl",
+        "Impers"
+       ]
+      },
+      "irregular": {
+       "type": "boolean"
+      },
+      "conjugation": {
+       "enum": [
+        "1",
+        "2",
+        "3",
+        "strong",
+        "weak",
+        "mixed"
+       ],
+       "description": "Romance: 1, 2, 3 by the infinitive ending in the language's own order (fr -er/-ir/-re, es and pt -ar/-er/-ir, it -are/-ere/-ire). German: strong, weak, mixed."
+      },
+      "auxiliary": {
+       "enum": [
+        "have",
+        "be",
+        "both"
+       ],
+       "description": "The perfect auxiliary, named language-neutrally: have for haben/avoir/avere/ter, be for sein/être/essere."
+      },
+      "separable": {
+       "type": "boolean"
+      },
+      "separable_prefix": {
+       "type": "string"
+      },
+      "reflexive": {
+       "type": "boolean"
+      },
+      "declension": {
+       "enum": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "weak",
+        "strong",
+        "mixed",
+        "adjectival"
+       ]
+      },
+      "plural_class": {
+       "type": "string",
+       "pattern": "^-¨?(e|en|n|er|s|nen)?$",
+       "description": "German: the plural ending, ¨ for umlaut, '-' for no change."
+      },
+      "aspect": {
+       "enum": [
+        "Imp",
+        "Perf"
+       ]
+      },
+      "aspect_pair": {
+       "type": "string"
+      },
+      "animacy": {
+       "enum": [
+        "Anim",
+        "Inan"
+       ]
+      },
+      "invariable": {
+       "type": "boolean"
+      },
+      "position": {
+       "enum": [
+        "Attr",
+        "Pred"
+       ]
+      },
+      "comparable": {
+       "type": "boolean"
+      },
+      "note": {
+       "type": "string",
+       "maxLength": 120,
+       "description": "Anything the keys above cannot say, for a human reader."
+      }
+     }
+    },
+    "forms": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/form"
+     }
+    },
+    "pattern": {
+     "type": "string"
+    },
+    "pronunciations": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "#/$defs/pronunciation"
+     }
+    },
+    "senses": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "#/$defs/sense"
+     }
+    },
+    "relations": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/relation"
+     }
+    },
+    "regions": {
+     "$ref": "#/$defs/regions"
+    }
+   }
+  },
+  "form": {
+   "type": "object",
+   "required": [
+    "form",
+    "features"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "form": {
+     "type": "string",
+     "minLength": 1
+    },
+    "features": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "Number": {
+       "type": "string",
+       "pattern": "^(Sing|Plur|Ptan)(,(Sing|Plur|Ptan))*$"
+      },
+      "Case": {
+       "type": "string",
+       "pattern": "^(Nom|Gen|Dat|Acc|Ins|Loc|Voc)(,(Nom|Gen|Dat|Acc|Ins|Loc|Voc))*$"
+      },
+      "Gender": {
+       "type": "string",
+       "pattern": "^(Masc|Fem|Neut|Com)(,(Masc|Fem|Neut|Com))*$"
+      },
+      "Tense": {
+       "type": "string",
+       "pattern": "^(Pres|Past|Imp|Fut|Pqp)(,(Pres|Past|Imp|Fut|Pqp))*$"
+      },
+      "Person": {
+       "type": [
+        "string",
+        "integer"
+       ],
+       "enum": [
+        "1",
+        "2",
+        "3",
+        1,
+        2,
+        3
+       ]
+      },
+      "Mood": {
+       "type": "string",
+       "pattern": "^(Ind|Sub|Imp|Cnd)(,(Ind|Sub|Imp|Cnd))*$"
+      },
+      "VerbForm": {
+       "type": "string",
+       "pattern": "^(Fin|Inf|Part|Ger|Conv)(,(Fin|Inf|Part|Ger|Conv))*$"
+      },
+      "Aspect": {
+       "type": "string",
+       "pattern": "^(Imp|Perf|Prog)(,(Imp|Perf|Prog))*$"
+      },
+      "Degree": {
+       "type": "string",
+       "pattern": "^(Pos|Cmp|Sup|Abs)(,(Pos|Cmp|Sup|Abs))*$"
+      },
+      "Animacy": {
+       "type": "string",
+       "pattern": "^(Anim|Inan)(,(Anim|Inan))*$"
+      },
+      "Polarity": {
+       "type": "string",
+       "pattern": "^(Neg|Pos)(,(Neg|Pos))*$"
+      },
+      "Definite": {
+       "type": "string",
+       "pattern": "^(Def|Ind)(,(Def|Ind))*$"
+      },
+      "PronType": {
+       "type": "string",
+       "pattern": "^(Prs|Dem|Int|Rel|Ind|Tot|Neg|Art)(,(Prs|Dem|Int|Rel|Ind|Tot|Neg|Art))*$"
+      },
+      "NumType": {
+       "type": "string",
+       "pattern": "^(Card|Ord|Frac|Mult)(,(Card|Ord|Frac|Mult))*$"
+      },
+      "Poss": {
+       "type": "string",
+       "pattern": "^(Yes)(,(Yes))*$"
+      },
+      "Reflex": {
+       "type": "string",
+       "pattern": "^(Yes)(,(Yes))*$"
+      },
+      "Voice": {
+       "type": "string",
+       "pattern": "^(Act|Pass)(,(Act|Pass))*$"
+      }
+     }
+    },
+    "ipa": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string",
+      "pattern": "^/.+/$"
+     }
+    },
+    "regions": {
+     "$ref": "#/$defs/regions"
+    }
+   }
+  },
+  "pronunciation": {
+   "type": "object",
+   "required": [
+    "variety",
+    "ipa"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "variety": {
+     "$ref": "#/$defs/variety"
+    },
+    "ipa": {
+     "type": "string",
+     "pattern": "^/.+/$"
+    },
+    "note": {
+     "enum": [
+      "less_common",
+      "older",
+      "newer",
+      "careful",
+      "casual",
+      "regional",
+      "disputed"
+     ],
+     "description": "Why a variety has this reading besides its first, when it says something: rarer, said by older or younger speakers, in careful or casual speech, in part of the variety only, or considered wrong by some. Readings are listed most common first."
+    }
+   }
+  },
+  "sense": {
+   "type": "object",
+   "required": [
+    "definition",
+    "glosses",
+    "example",
+    "cues",
+    "cefr",
+    "register"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "definition": {
+     "type": "string",
+     "minLength": 10
+    },
+    "register": {
+     "type": "string",
+     "enum": [
+      "neutral",
+      "formal",
+      "informal",
+      "slang",
+      "vulgar",
+      "offensive",
+      "literary",
+      "archaic",
+      "dated",
+      "humorous",
+      "derogatory",
+      "euphemistic",
+      "technical"
+     ]
+    },
+    "cefr": {
+     "type": "string",
+     "enum": [
+      "A1",
+      "A2",
+      "B1",
+      "B2",
+      "C1",
+      "C2"
+     ]
+    },
+    "glosses": {
+     "type": "object",
+     "additionalProperties": {
+      "oneOf": [
+       {
+        "type": "string",
+        "minLength": 1
+       },
+       {
+        "type": "object",
+        "required": [
+         "text",
+         "exact"
+        ],
+        "additionalProperties": false,
+        "properties": {
+         "text": {
+          "type": "string",
+          "minLength": 1
+         },
+         "exact": {
+          "type": "boolean"
+         }
+        }
+       }
+      ]
+     }
+    },
+    "example": {
+     "type": "string",
+     "minLength": 10
+    },
+    "cues": {
+     "type": "array",
+     "minItems": 2,
+     "maxItems": 4,
+     "items": {
+      "type": "object",
+      "required": [
+       "kind",
+       "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "wording",
+         "cloze"
+        ]
+       },
+       "text": {
+        "type": "string",
+        "minLength": 6
+       }
+      }
+     }
+    },
+    "grammar": {
+     "type": "object",
+     "additionalProperties": false,
+     "description": "Where a sense differs from the lexeme: a countable and an uncountable sense of one noun, a transitive and an intransitive sense of one verb.",
+     "properties": {
+      "countability": {
+       "enum": [
+        "Count",
+        "Mass",
+        "Both"
+       ]
+      },
+      "valency": {
+       "enum": [
+        "Tr",
+        "Intr",
+        "Both",
+        "Refl",
+        "Impers"
+       ]
+      },
+      "number": {
+       "enum": [
+        "Sing",
+        "Plur"
+       ],
+       "description": "Set only for a noun used in one number: singulare or plurale tantum."
+      },
+      "position": {
+       "enum": [
+        "Attr",
+        "Pred"
+       ]
+      },
+      "reflexive": {
+       "type": "boolean"
+      },
+      "auxiliary": {
+       "enum": [
+        "have",
+        "be",
+        "both"
+       ],
+       "description": "The perfect auxiliary, named language-neutrally: have for haben/avoir/avere/ter, be for sein/être/essere."
+      }
+     }
+    },
+    "usage": {
+     "type": "string",
+     "maxLength": 60,
+     "description": "A short construction label a dictionary prints after the sense (with dative, usually passive, before a noun). Never a region or a field: those are regions and domain."
+    },
+    "domain": {
+     "enum": [
+      "agriculture",
+      "anatomy",
+      "architecture",
+      "art",
+      "astronomy",
+      "aviation",
+      "biology",
+      "botany",
+      "business",
+      "chemistry",
+      "computing",
+      "cooking",
+      "economics",
+      "education",
+      "engineering",
+      "fashion",
+      "film",
+      "finance",
+      "games",
+      "geography",
+      "geology",
+      "grammar",
+      "history",
+      "law",
+      "linguistics",
+      "literature",
+      "mathematics",
+      "medicine",
+      "military",
+      "music",
+      "nautical",
+      "philosophy",
+      "photography",
+      "physics",
+      "politics",
+      "psychology",
+      "religion",
+      "science",
+      "sport",
+      "statistics",
+      "technology",
+      "telecommunications",
+      "theatre",
+      "transport",
+      "zoology"
+     ],
+     "description": "The field a specialist sense belongs to, when it has one. A key, rendered in the reader's language by the product."
+    },
+    "regions": {
+     "$ref": "#/$defs/regions"
+    },
+    "from": {
+     "type": "array",
+     "uniqueItems": true,
+     "items": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$"
+     },
+     "description": "Provenance: the ids of the evidence senses (Wiktionary, numbered per entry run) this sense covers. Used by the checks to carry regions and to find gaps; not shown to learners."
+    }
+   }
+  },
+  "relation": {
+   "type": "object",
+   "required": [
+    "type",
+    "lemma",
+    "pos"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "family",
+      "confusable",
+      "antonym"
+     ]
+    },
+    "lemma": {
+     "type": "string"
+    },
+    "pos": {
+     "type": "string",
+     "enum": [
+      "NOUN",
+      "VERB",
+      "ADJ",
+      "ADV",
+      "PRON",
+      "DET",
+      "ADP",
+      "NUM",
+      "CONJ",
+      "SCONJ",
+      "PART",
+      "INTJ",
+      "PROPN",
+      "AUX"
+     ]
+    },
+    "why": {
+     "type": "string"
+    }
+   }
+  },
+  "variety": {
+   "type": "string",
+   "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+   "description": "A BCP-47 variety of the entry's language from the product's catalogue (en-GB, es-MX, pt-BR). Publication refuses a variety the catalogue lacks or one of another language."
+  },
+  "regions": {
+   "type": "array",
+   "minItems": 1,
+   "uniqueItems": true,
+   "description": "Where this is used, when not everywhere the language is spoken: only there, or mainly there, by country or UN region. Leave it out for what every variety uses. The one way an entry says where anything is used: a lexeme (lorry), a form (gotten), a sense (boot of a car).",
+   "items": {
+    "type": "object",
+    "required": [
+     "variety",
+     "extent"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "variety": {
+      "$ref": "#/$defs/region"
+     },
+     "extent": {
+      "enum": [
+       "only",
+       "mainly"
+      ]
+     }
+    }
+   }
+  },
+  "region": {
+   "type": "string",
+   "pattern": "^[a-z]{2,3}-([A-Z]{2}|[0-9]{3})$",
+   "description": "The entry's language with a country (es-EC, en-GB) or a UN M.49 region (es-419 Latin America, es-029 the Caribbean). Wider than the varieties the product transcribes: a word can be Canarian or Ecuadorian without the product offering either accent."
+  }
+ }
+}

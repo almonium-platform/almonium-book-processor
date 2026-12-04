@@ -34,12 +34,12 @@ def _key_from_dotenv(path: Path) -> str:
 
 
 def elevenlabs_api_key() -> str:
-    """The ElevenLabs API key, from settings or the sibling backend checkout's ``.env``."""
+    """The ElevenLabs API key, from settings or this checkout's ``.env``."""
 
     direct = (getattr(settings, "ELEVENLABS_API_KEY", "") or "").strip()
     if direct:
         return direct
-    backend_dir = (getattr(settings, "LEXICON_BACKEND_DIR", "") or "").strip()
+    backend_dir = (getattr(settings, "LEXICON_CHECKOUT_DIR", "") or "").strip()
     if not backend_dir:
         return ""
     return _key_from_dotenv(Path(backend_dir) / ".env")

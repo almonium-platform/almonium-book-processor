@@ -453,13 +453,14 @@ CODEX_HOMES = [home.strip() for home in os.getenv("CODEX_HOMES", "").split(",") 
 # The factory: the host's timer starts the next wanted book while the plan accounts have room
 # (catalog/factory.py). Off unless this host makes the books; the dashboard then starts it.
 FACTORY_ENABLED = env_bool("FACTORY_ENABLED", False)
-# The dictionary's state as the backend's scripts/lexicon_research/lexicon_status.py writes
-# it, shown on the Operations page's Entries tab. Only the owner's machine writes entries.
+# The dictionary's state as lexicon/lexicon_status.py writes it, shown on the Operations
+# page's Entries tab.
 LEXICON_STATUS_FILE = os.getenv("LEXICON_STATUS_FILE", "")
-# The backend checkout whose entry writers the host runs (catalog/lexicon_writers.py).
-LEXICON_BACKEND_DIR = os.getenv("LEXICON_BACKEND_DIR", str(BASE_DIR.parent / "almonium-be"))
+# The checkout of this repository whose entry writers the host runs (lexicon/, started by
+# catalog/lexicon_writers.py). The scripts lived in the backend repository until 5 December 2026.
+LEXICON_CHECKOUT_DIR = os.getenv("LEXICON_CHECKOUT_DIR", str(BASE_DIR))
 # Optional ElevenLabs key for reading its monthly TTS character meter on the dashboard;
-# when empty, plan_meter checks <LEXICON_BACKEND_DIR>/.env on the owner's host.
+# when empty, plan_meter checks <LEXICON_CHECKOUT_DIR>/.env on the owner's host.
 ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY", "")
 # books under way at once, from download to promotion
 FACTORY_MAX_PRODUCTIONS = int(os.getenv("FACTORY_MAX_PRODUCTIONS", "2"))

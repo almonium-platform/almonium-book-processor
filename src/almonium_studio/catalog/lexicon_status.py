@@ -1,7 +1,7 @@
 """The dictionary's state for the Operations page's Entries tab.
 
-The entries are written on the owner's machine by the backend's lexicon scripts, not by this
-processor, so nothing here is in the database: the backend's ``lexicon_status.py`` sums the
+The entries are written on the owner's machine by the scripts in ``lexicon/``, not by this
+service, so nothing here is in the database: ``lexicon/lexicon_status.py`` sums the
 entry files into one JSON file every quarter of an hour, and this reads it
 (``LEXICON_STATUS_FILE``). Where no file is configured or written, the tab says so.
 """
@@ -120,7 +120,7 @@ def lexicon_status() -> dict | None:
 # the host names the writers record (written_on), as the page says them
 MACHINE_NAMES = {"yoga": "the laptop", "almonium": "the Oracle server", "cloud": "cloud sessions"}
 
-# the outcomes of the backend's repair_v4.py, in the order a reader wants them
+# the outcomes of lexicon/repair_v4.py, in the order a reader wants them
 REPAIR_OUTCOMES = (
     ("mended by a rule", "mended by a rule, free"),
     ("amended", "amended by a small call"),

@@ -1,0 +1,9 @@
+[Unit]
+Description=Almonium dictionary: look for broken entries every ten minutes
+
+[Timer]
+OnBootSec=7min
+OnUnitInactiveSec=10min
+
+[Install]
+WantedBy=timers.target

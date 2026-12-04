@@ -1,6 +1,6 @@
 """The dictionary's entry writers, started and paused from the Operations page.
 
-An entry writer is the backend's ``scripts/lexicon_research/claude_code_writer.py`` for one
+An entry writer is ``lexicon/claude_code_writer.py`` for one
 language, from one headword list (``LexiconWriter``). Since 3 December 2026 a writer makes its
 calls through this processor's gateway (``manage.py ask``), which chooses the account: the
 writer's ``account`` only names it on the page and sets nothing a call uses, and a provider
@@ -35,7 +35,7 @@ PUBLISH_TARGETS = tuple(LexiconPublishRun.Target.values)
 DEFAULT_LOCAL_BACKEND_URL = "http://localhost:9996/v1"
 MODELS = ("claude-opus-5-5", "claude-fable-5-2")
 # Google's plan has one login a machine (ai/antigravity_provider.ACCOUNT) and serves, beside
-# its own models, Claude Opus on a meter apart. Its writer is the backend's seat_writer.py.
+# its own models, Claude Opus on a meter apart. Its writer is lexicon/seat_writer.py.
 GEMINI_ACCOUNT = "antigravity-cli"
 # Neon at medium was read blind as Opus's equal (2 December 2026), on a third of Carbon's thinking
 GEMINI_MODELS = ("gemini-4-neon", "gemini-4-carbon", "claude-opus-5-5")
@@ -213,38 +213,36 @@ def publish_summary() -> dict:
 Runner = Callable[..., subprocess.CompletedProcess]
 
 
-def backend_dir() -> Path:
-    return Path(settings.LEXICON_BACKEND_DIR).expanduser().resolve()
+def checkout_dir() -> Path:
+    return Path(settings.LEXICON_CHECKOUT_DIR).expanduser().resolve()
 
 
 def log_path(writer_id: int) -> Path:
-    return (
-        backend_dir() / "scripts" / "lexicon_research" / "out" / "logs" / f"writer-{writer_id}.log"
-    )
+    return checkout_dir() / "lexicon" / "out" / "logs" / f"writer-{writer_id}.log"
 
 
 def unit_text() -> str:
-    """The writers' systemd template, for this backend checkout and this shell's PATH."""
+    """The writers' systemd template, for this checkout and this shell's PATH."""
 
-    backend = backend_dir()
+    checkout = checkout_dir()
     config = Path.home() / ".config" / "almonium"
     command = " ".join(
         [
             "/usr/bin/systemd-inhibit --what=sleep:idle",
             f'--who={SERVICE}-%i --why="dictionary entries" --mode=block',
             # which writer and how it is asked are the row's (env_text): $ARGS is split into words
-            f"{backend}/scripts/.venv/bin/python scripts/lexicon_research/${{SCRIPT}} $ARGS",
+            f"{checkout}/.venv/bin/python lexicon/${{SCRIPT}} $ARGS",
         ]
     )
     return f"""[Unit]
 Description=Almonium dictionary: entry writer %i, set on the studio's Operations page
 
 [Service]
-WorkingDirectory={backend}
+WorkingDirectory={checkout}
 Environment=PATH={os.environ.get("PATH", "/usr/bin:/bin")}
 EnvironmentFile={config}/lexicon-writer-%i.env
 ExecStart={command}
-StandardOutput=append:{backend}/scripts/lexicon_research/out/logs/writer-%i.log
+StandardOutput=append:{checkout}/lexicon/out/logs/writer-%i.log
 StandardError=inherit
 # a writer waits out plan limits itself; it ends only at the end of its list or on a crash
 Restart=on-failure
@@ -257,7 +255,7 @@ TimeoutStopSec=20
 def gemini_folder(writer: LexiconWriter) -> str:
     """Where a writer on Google's plan keeps its entries: one folder a model and effort.
 
-    A folder ``review-*`` that the backend's writers know as written for the dictionary
+    A folder ``review-*`` that the writers know as written for the dictionary
     (``--for-dictionary``): no ingest reads it yet, and no other writer buys its words again.
     """
 
@@ -592,14 +590,14 @@ def reconcile_publishes(*, runner: Runner = subprocess.run) -> list[str]:
     run.error = ""
     run.save(update_fields=["status", "started_at", "error", "updated_at"])
 
-    backend = backend_dir()
-    python = str(backend / "scripts" / ".venv" / "bin" / "python")
+    checkout = checkout_dir()
+    python = str(checkout / ".venv" / "bin" / "python")
     langs_args = ["--langs", run.languages] if run.languages else []
     try:
         url, secret = _target_config(run.target)
         ingest = runner(
-            [python, "scripts/lexicon_research/ingest_v4.py", *langs_args],
-            cwd=backend,
+            [python, "lexicon/ingest_v4.py", *langs_args],
+            cwd=checkout,
             capture_output=True,
             text=True,
             check=False,
@@ -613,12 +611,12 @@ def reconcile_publishes(*, runner: Runner = subprocess.run) -> list[str]:
         publish = runner(
             [
                 python,
-                "scripts/lexicon_research/publish_entries.py",
+                "lexicon/publish_entries.py",
                 "--backend",
                 url,
                 *langs_args,
             ],
-            cwd=backend,
+            cwd=checkout,
             env=env,
             capture_output=True,
             text=True,
@@ -643,20 +641,20 @@ def reconcile_publishes(*, runner: Runner = subprocess.run) -> list[str]:
                 else list(LANGUAGES)
             )
             audio_langs = [lang for lang in target_langs if lang in VOICED_LANGUAGES]
-            audio_dir = backend / "scripts" / "lexicon_research" / "out" / "audio"
+            audio_dir = checkout / "lexicon" / "out" / "audio"
             clips_synced = 0
             if audio_langs and audio_dir.is_dir():
                 clips = runner(
                     [
                         python,
-                        "scripts/lexicon_research/render_clips.py",
+                        "lexicon/render_clips.py",
                         "--cached-only",
                         "--backend",
                         url,
                         "--langs",
                         ",".join(audio_langs),
                     ],
-                    cwd=backend,
+                    cwd=checkout,
                     env=env,
                     capture_output=True,
                     text=True,

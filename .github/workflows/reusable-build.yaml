@@ -41,7 +41,7 @@ jobs:
 
       - name: Verify source and migrations
         run: |
-          python -m pip install -e '.[dev]'
+          python -m pip install -e '.[dev,lexicon]'
           ruff check src tests
           ruff format --check src tests
           pytest

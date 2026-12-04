@@ -1,0 +1,9 @@
+[Unit]
+Description=Almonium dictionary: find the written entries that are broken and mend them
+
+[Service]
+Type=oneshot
+# the studio checkout of the machine that mends; see README.md beside this file
+WorkingDirectory=%h/Code/mine/almonium/almonium-studio
+ExecStart=%h/Code/mine/almonium/almonium-studio/.venv/bin/python lexicon/repair_v4.py --mend 20
+Nice=10

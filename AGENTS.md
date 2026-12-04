@@ -21,10 +21,44 @@ repositories are available beside it:
 - `../almonium-mobile` is the Expo/React Native client. User-upload and reader
   APIs may affect it even when the first UI is web-only; preserve its Firebase
   bearer-token boundary.
+- `../almonium-lexicon` is the dictionary service (Java, its own database). It
+  keeps and serves what `lexicon/` here writes and publishes: entries,
+  pronunciation clips, the index of spellings. Read its `AGENTS.md` before
+  changing it and commit there separately.
 - `../almonium-infra` owns deployed topology, Ansible, Docker Compose,
   Traefik/Porkbun TLS, PostgreSQL/PgBouncer tenants, RabbitMQ vhosts, backups,
   encrypted runtime secrets, and deployment playbooks. Read its `AGENTS.md`
   before editing it and make coordinated infra changes in a separate commit.
+
+The rule that says what belongs where: **the studio makes content, the
+dictionary service keeps and serves the dictionary, the backend is the
+product.** Books and their levels are made here, and so are the dictionary's
+entries.
+
+### The dictionary's entries (`lexicon/`)
+
+`lexicon/` holds the scripts that write, check, mend, ingest and publish
+dictionary entries, their prompts, example entries, word lists and tests. They
+came from the backend repository on 5 December 2026. Read `docs/LEXICON.md`
+before changing the shapes, the prompts or the writers.
+
+- They are plain scripts run from the repository root on a host
+  (`.venv/bin/python lexicon/<script>.py`), not part of the Django package and
+  not in the image. The server runs them from its own checkout, set up by
+  infra's `playbook-setup-lexicon-workspace.yaml`. `pytest` runs their tests
+  (`lexicon/tests`); ruff does not cover them.
+- Their data is not in this repository: written entries are `lexicon/out/`,
+  the work tree of the private `almonium-lexicon-data` repository; the
+  Wiktionary tables under `lexicon/wiktionary/` are built on each host.
+- One word list a language, `lexicon/headwords/all-<lang>.json`, most frequent
+  first. A writer skips what is written, so a deeper list is the only list
+  change there is.
+- Treat a change to `lexicon/entry.schema.v4.json` as a cross-client UI
+  contract change: re-derive the dictionary service's copy
+  (`lexicon/published_schema.py` writes it into `../almonium-lexicon`; commit it
+  there), update the detectors and `EXPECTED` in `lexicon/tour.py`, and
+  regenerate `docs/LEXICON_TOUR.md`, the contract of what real entries can
+  show in the web and mobile clients (`lexicon/tests/test_tour.py` guards it).
 
 Do not make another repository depend on this repository's Python internals.
 Cross-service integration uses an explicit HTTP or messaging contract.
@@ -87,8 +121,8 @@ seams between them were not.
   model runs it on a plan where `AI_PLANS` has one that serves it, else on the
   API; a plan has no Batch service, so a batching step calls it directly.
   A retry stays on the provider its run began on.
-- Work outside this repository that asks a model (the backend's dictionary
-  review loop) comes through the same gateway by `./plan-manage ask`: one
+- The scripts in `lexicon/` (the dictionary's writers and review loop) ask a
+  model through the same gateway by `./plan-manage ask`: one
   JSON request on standard input, one JSON answer on standard output
   (`catalog/outside_calls.py`; the contract is the command's help). It is
   cached by content, capped, paused and recorded like any step here. Do not

@@ -121,9 +121,9 @@ class FakeSystemd:
 @pytest.fixture
 def host(tmp_path, monkeypatch, settings, accounts):
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
-    backend = tmp_path / "almonium-be"
-    (backend / "scripts" / "lexicon_research" / "out" / "logs").mkdir(parents=True)
-    settings.LEXICON_BACKEND_DIR = str(backend)
+    backend = tmp_path / "almonium-studio"
+    (backend / "lexicon" / "out" / "logs").mkdir(parents=True)
+    settings.LEXICON_CHECKOUT_DIR = str(backend)
     return tmp_path
 
 
@@ -335,7 +335,7 @@ def test_lexicon_publish_queues_ingests_and_publishes_on_the_host(client, host):
 def test_lexicon_publish_syncs_cached_audio_clips_after_publishing(host):
     from almonium_studio.catalog.models import LexiconPublishRun
 
-    audio_dir = host / "almonium-be" / "scripts" / "lexicon_research" / "out" / "audio"
+    audio_dir = host / "almonium-studio" / "lexicon" / "out" / "audio"
     audio_dir.mkdir(parents=True, exist_ok=True)
     run = LexiconPublishRun.objects.create(
         target=LexiconPublishRun.Target.LOCAL,

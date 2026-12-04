@@ -1,0 +1,190 @@
+"""Commit the written entries to the almonium-lexicon-data repository and push them.
+
+The entries live only under out/, which this repository ignores, so a lost disk would lose every
+paid entry, and a cloud session cannot read them. The data repository tracks out/ itself: its git
+directory is ../almonium-lexicon-data/.git and its work tree is out/, so nothing is copied (the disk
+is nearly full and the entries are some 160,000 small files). out/.gitignore, rewritten on every
+run, lets in only what holds entries: every writer directory (v4 and older), the mender's
+directories, carry/ (the v3 glosses and cues kept for the gloss pass) and lexicon-s4/ (the clean
+entries, for the sense ids they carry; since 3 December 2026) and repair/ (what repair_v4.py found
+broken and how it was mended). Logs, caches, failed answers, the status page's file and audio stay out.
+
+A host timer runs it every five minutes (three hours until 3 December 2026; a run is some 13 seconds and 5 of CPU) (almonium-lexicon-data-sync.timer); a run with nothing new
+commits nothing.
+
+This machine is not the only one that writes. A cloud session writes entries in its own container,
+and another machine or account may run the writers too. So every run first takes in what is on the
+data repository: its own branch as it stands there, and every branch claude/* a cloud session
+pushed. The entries land in out/, where the writers find them and do not buy the words again. A
+word written on both sides keeps this machine's entry; a merge that fails is aborted and reported,
+and what is here is pushed all the same. A push refused because someone pushed in between is tried
+once more after taking that in.
+
+Usage: lexicon_data_sync.py [--no-push]   (run from the studio repository root)
+"""
+import argparse, json, subprocess, sys
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import v3_entries  # noqa: E402
+from prompting import SPOKEN_FOR  # noqa: E402
+
+OUT = Path("lexicon/out").resolve()
+# The clean entries ingest_v4.py derives. They are derived, but they carry what cannot be derived
+# again: a sense whose definition was rewritten keeps its id only because ingest finds the entry
+# of its last run here. Shared like the written entries, so every machine that ingests continues
+# from the same ids and a lost disk loses none. What a backend took (_published/) is each
+# machine's own note and stays out.
+CLEAN = "lexicon-s4"
+DATA = (Path(__file__).resolve().parents[2] / "almonium-lexicon-data" / ".git")
+README = """# Almonium lexicon data
+
+The dictionary entries Almonium's writers have written, one JSON file per headword, and beside
+each its `.meta.json` (model, effort, prompt version and hash, schema version, tokens, cost).
+The code that writes and checks them is `lexicon/` in `almonium-studio`.
+
+- `<writer>-v4/<lang>/<headword>.json`: entries in schema 4 (prompt v4 and later; metas written before 18 November 2026 call it schema 3); `<writer>` names
+  the runner and model (`cc-` the Claude Code CLI, `codex-` the Codex CLI).
+- `<writer>/<lang>/<headword>.json` without `-v4`: older entries in schema 2 (prompt v3 and before);
+  `cc-claude-opus-5-5` is the main one, the others are bake-off writers.
+- `mend-*`: v3 entries mended into the v4 shape (`mend_v4.py`); `mend-eval-*` are its pilots.
+- `carry/<lang>/<headword>.json`: the v3 glosses and review cues of a mended word, kept for the
+  gloss pass.
+- `repair/<writer>/<lang>/<headword>.json`: a written entry the dictionary's schema does not allow, and
+  how it was mended (`repair_v4.py`): by a rule, by a small call for the broken places, by writing the word
+  again, or not at all. Ingest takes the mended entry in place of the written one.
+- `lexicon-s4/<lang>/<headword>.json`: the clean entry `ingest_v4.py` derives from the written one,
+  which is what a backend is sent. Derived, and kept here because it holds the ids of senses: a
+  rewritten sense keeps its id only when ingest finds its last clean entry.
+
+Entries are written for en, de, fr, es, it and pt; Ukrainian is only the bridge language of the
+glosses (Ukrainian entries here are from before that rule). Committed every five minutes from the
+owner's machine by `lexicon_data_sync.py`; never edited by hand.
+"""
+
+
+# what each machine keeps for itself: which files it has read already, by their time on this disk. Shared, one
+# machine's marks would make the other read everything again, and both writing them is a merge that cannot be made.
+OWN = ("ingest-state", "repair-state")
+
+
+def entry_dirs():
+    """Every folder that holds the dictionary's entries. A review- folder a writer on another plan wrote for the
+    dictionary (marked written-for-the-dictionary) is one: until 3 December 2026 it was left out, and the
+    Gemini entries were neither backed up nor shared."""
+    names = set(v3_entries.writers())
+    names |= {d.name for d in OUT.iterdir() if d.is_dir() and (d.name.endswith("-v4") or d.name.startswith("mend-") or d.name in ("carry", CLEAN, "repair")
+                                                               or (d / SPOKEN_FOR).is_file())}
+    return sorted(names - set(OWN))
+
+
+def git(*args, check=True):
+    return subprocess.run(["git", f"--git-dir={DATA}", f"--work-tree={OUT}", *args], check=check, capture_output=True, text=True)
+
+
+def take_in(ref):
+    """Merge what the data repository holds under ref into what is here; True when something came in."""
+    if git("fetch", "-q", "origin", ref, check=False).returncode != 0:
+        print(f"could not fetch {ref}")
+        return False
+    if git("merge-base", "--is-ancestor", "FETCH_HEAD", "HEAD", check=False).returncode == 0:
+        return False  # already taken in
+    r = git("merge", "--no-edit", "-X", "ours", "-m", f"Entries written elsewhere ({ref})", "FETCH_HEAD", check=False)
+    if r.returncode != 0:
+        git("merge", "--abort", check=False)  # leave the work tree as it was: the entries here are never at risk
+        print(f"could not merge {ref}: {(r.stderr or r.stdout).strip()[:200]}")
+        return False
+    print(f"merged {ref}")
+    return True
+
+
+def name_the_machine():
+    """Every record of an entry that is new here and does not say where it was written gets this machine's
+    name: a writer started before 3 December 2026 does not write it, and what is new here was written here.
+    (What came from elsewhere is in the repository already, so it is not new.)"""
+    import socket
+
+    here, named = socket.gethostname(), 0
+    new = git("-c", "core.quotepath=off", "ls-files", "--others", "--exclude-standard", "-z", "--", "*.meta.json").stdout
+    for name in filter(None, new.split("\0")):
+        path = OUT / name
+        try:
+            meta = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if isinstance(meta, dict) and "written_on" not in meta:
+            path.write_text(json.dumps({**meta, "written_on": here}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+            named += 1
+    return named
+
+
+def hold_back():
+    """Nothing half made leaves this machine. The written entries that changed are looked at (repair_v4.scan:
+    free, and a rule mends what a rule can), and an entry written here that still waits for a paid mend is
+    taken out of what is about to be committed, with its record. It is shared once it is mended or given up,
+    and then with the record that says so. An entry shared before this rule stays shared."""
+    import repair_v4
+
+    held = []
+    for lang in repair_v4.LANGS:
+        repair_v4.scan(lang, OUT)
+        for record in repair_v4.records(lang, OUT):
+            written = OUT / record["of"]["path"]
+            if record["state"] != repair_v4.WAITING or not repair_v4.mine(written):
+                continue
+            names = [record["of"]["path"], str(written.with_name(written.stem + ".meta.json").relative_to(OUT)),
+                     str(repair_v4.record_path(OUT, record["writer"], lang, record["headword"]).relative_to(OUT))]
+            if git("cat-file", "-e", f"HEAD:{names[0]}", check=False).returncode != 0:  # not shared yet
+                held.append(names)
+    for names in held:
+        git("reset", "-q", "--", *names, check=False)
+    return len(held)
+
+
+def merge_cloud():
+    """Take in every branch claude/* of the data repository; says how many brought something."""
+    heads = git("ls-remote", "--heads", "origin", "claude/*", check=False).stdout.splitlines()
+    return sum(take_in(line.partition("\t")[2].removeprefix("refs/heads/")) for line in heads if "\t" in line)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--no-push", action="store_true")
+    a = ap.parse_args()
+    if not DATA.is_dir():
+        sys.exit(f"no data repository at {DATA}: git clone git@github.com:almonium-platform/almonium-lexicon-data.git next to almonium-studio")
+    (OUT / ".gitignore").write_text(
+        "/*\n!/.gitignore\n!/README.md\n" + "".join(f"!/{name}/\n" for name in entry_dirs()) + f"/{CLEAN}/_published/\n"
+    )
+    (OUT / "README.md").write_text(README)
+    name_the_machine()
+    git("rm", "-r", "-q", "--cached", "--ignore-unmatch", *OWN, check=False)  # they were shared until 3 December 2026
+    git("add", "-A")
+    held = hold_back()
+    if held:
+        print(f"{held} broken entr{'y' if held == 1 else 'ies'} written here kept back until mended")
+    committed = git("diff", "--cached", "--quiet", check=False).returncode != 0  # what is kept back is not a change
+    if committed:
+        counted = git("diff", "--cached", "--shortstat").stdout.strip()
+        git("commit", "-q", "-m", f"Entries as of {datetime.now():%Y-%m-%d %H:%M} ({counted})")
+        print(git("log", "--oneline", "-1").stdout.strip())
+    branch = git("branch", "--show-current").stdout.strip() or "main"
+    came = take_in(branch) + merge_cloud()  # after the commit: a merge needs a clean tree, and what is here goes first
+    if not came and not committed:
+        print("nothing new")
+        return
+    if a.no_push:
+        return
+    for attempt in (1, 2):
+        r = git("push", "-q", "origin", f"HEAD:{branch}", check=False)
+        if r.returncode == 0:
+            print("pushed")
+            return
+        if attempt == 1:
+            take_in(branch)  # someone pushed between the fetch and the push
+    sys.exit(f"could not push: {(r.stderr or r.stdout).strip()[:300]}")
+
+
+if __name__ == "__main__":
+    main()
