@@ -149,6 +149,10 @@ Level adaptation can run on one of the owner's plans instead of the API: set
   read-only into the web container (`LEXICON_STATUS_DIR`, `LEXICON_STATUS_FILE`). A page
   that says "stale" means the timer stopped: `systemctl --user status
   almonium-lexicon-status.timer`.
+  The Oracle server sums its own entries the same way since 4 December 2026: the infra
+  repository's `almonium-lexicon-status.timer` (a system unit, every quarter of an hour)
+  writes `/home/almonium/lexicon/data/out/status/status.json`, and production's web
+  container reads that folder. There: `systemctl status almonium-lexicon-status.timer`.
 - **Starting and pausing entry writers.** Operations → Entries → Writers. Each row is one
   writer: account, language, headword list, workers, and the percent of the five-hour window
   it pauses at. Add one with the form (two writers may not share a language's list), Start or
