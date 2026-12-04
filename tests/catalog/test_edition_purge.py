@@ -263,9 +263,7 @@ def test_the_withdrawal_task_tells_almonium_before_it_destroys_anything(monkeypa
         assert Edition.objects.filter(id=target.id).exists()
         return True
 
-    monkeypatch.setattr(
-        "almonium_studio.catalog.tasks.withdraw_from_almonium", fake_withdraw
-    )
+    monkeypatch.setattr("almonium_studio.catalog.tasks.withdraw_from_almonium", fake_withdraw)
     from almonium_studio.catalog.tasks import withdraw_edition
 
     withdraw_edition.run(str(edition.id), reason="copyright", notes="DMCA 12")
@@ -283,9 +281,7 @@ def test_a_failed_withdrawal_leaves_the_book_intact(monkeypatch) -> None:
     def fake_withdraw(target):
         raise RuntimeError("Almonium withdrawal failed.")
 
-    monkeypatch.setattr(
-        "almonium_studio.catalog.tasks.withdraw_from_almonium", fake_withdraw
-    )
+    monkeypatch.setattr("almonium_studio.catalog.tasks.withdraw_from_almonium", fake_withdraw)
     from almonium_studio.catalog.tasks import withdraw_edition
 
     with pytest.raises(RuntimeError):
@@ -488,9 +484,7 @@ def test_a_completed_withdrawal_leaves_the_in_flight_list_for_a_tombstone(monkey
         "almonium_studio.catalog.views.withdraw_edition.delay",
         lambda *args, **kwargs: None,
     )
-    monkeypatch.setattr(
-        "almonium_studio.catalog.tasks.withdraw_from_almonium", lambda target: True
-    )
+    monkeypatch.setattr("almonium_studio.catalog.tasks.withdraw_from_almonium", lambda target: True)
     client.post(
         reverse("catalog:purge-edition", args=[edition.id]),
         {"reason": "copyright", "notes": "DMCA 12", "confirm_slug": edition.slug},

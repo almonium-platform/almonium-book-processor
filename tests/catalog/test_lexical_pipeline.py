@@ -226,9 +226,7 @@ def test_lexical_task_cancels_the_run_when_no_lemmatizer_is_installed(monkeypatc
     def unavailable(language: str) -> dict[str, str]:
         raise LexicalModelUnavailable(f"The spaCy model for {language!r} is not installed.")
 
-    monkeypatch.setattr(
-        "almonium_studio.catalog.tasks.lexical_runtime_signature", unavailable
-    )
+    monkeypatch.setattr("almonium_studio.catalog.tasks.lexical_runtime_signature", unavailable)
 
     analyze_edition_lexicon.run(str(edition.id))
 

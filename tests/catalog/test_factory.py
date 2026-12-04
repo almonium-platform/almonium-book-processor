@@ -268,9 +268,7 @@ def shelf_edition(production=None, status=Edition.Status.READY, slug="dracula"):
 
 def test_the_text_on_the_shelf_starts_the_production_it_was_fetched_for(settings, monkeypatch):
     settings.FACTORY_PROMOTE_TO = "staging"
-    monkeypatch.setattr(
-        "almonium_studio.catalog.tasks.produce_edition.delay", lambda run_id: None
-    )
+    monkeypatch.setattr("almonium_studio.catalog.tasks.produce_edition.delay", lambda run_id: None)
     edition = shelf_edition({"levels": [], "languages": ["uk"]})
 
     run = factory.continue_production(edition)
@@ -420,9 +418,7 @@ def opened_book(monkeypatch, slug="looking-glass", **entry):
     )
     monkeypatch.setattr(factory, "source_compatibility_problem", lambda listing: "")
     monkeypatch.setattr(factory, "import_bundle", lambda data, origin=None: {})
-    monkeypatch.setattr(
-        "almonium_studio.catalog.tasks.produce_edition.delay", lambda run_id: None
-    )
+    monkeypatch.setattr("almonium_studio.catalog.tasks.produce_edition.delay", lambda run_id: None)
     return edition, readers
 
 
@@ -544,9 +540,7 @@ def own_opened_book(level=None) -> Edition:
 def test_a_book_opened_in_this_environment_is_made_where_it_is(almonium, monkeypatch, settings):
     meters()
     settings.FACTORY_LIVE_FROM = []
-    monkeypatch.setattr(
-        "almonium_studio.catalog.tasks.produce_edition.delay", lambda run_id: None
-    )
+    monkeypatch.setattr("almonium_studio.catalog.tasks.produce_edition.delay", lambda run_id: None)
     edition = own_opened_book()
 
     result = factory.tick()

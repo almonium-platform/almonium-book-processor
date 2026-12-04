@@ -37,9 +37,7 @@ def test_public_chapters_are_safe_current_projections(client):
             }
         ],
     }
-    with patch(
-        "almonium_studio.catalog.public_chapters.analysis_context", return_value=context
-    ):
+    with patch("almonium_studio.catalog.public_chapters.analysis_context", return_value=context):
         assert client.get(url).json() == [
             {
                 "id": str(chapter.id),
@@ -124,9 +122,7 @@ def test_public_chapters_keep_the_last_complete_projection_when_the_run_is_stale
     )
     url = "/api/v1/public/editions/kept-en/chapters/"
     context = {"projection_state": "stale", "chapter_projections": []}
-    with patch(
-        "almonium_studio.catalog.public_chapters.analysis_context", return_value=context
-    ):
+    with patch("almonium_studio.catalog.public_chapters.analysis_context", return_value=context):
         response = client.get(url)
         rows = response.json()
         assert [(r["analysisStatus"], r["cefrEstimate"], r["descriptions"]) for r in rows] == [

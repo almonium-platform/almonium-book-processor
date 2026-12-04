@@ -10,11 +10,7 @@ from almonium_studio.catalog.models import Work
 from almonium_studio.config.db_routers import LexiconRouter
 
 SETTINGS_FILE = (
-    Path(__file__).resolve().parents[1]
-    / "src"
-    / "almonium_studio"
-    / "config"
-    / "settings.py"
+    Path(__file__).resolve().parents[1] / "src" / "almonium_studio" / "config" / "settings.py"
 )
 
 

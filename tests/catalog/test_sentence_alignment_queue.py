@@ -72,9 +72,7 @@ def test_a_private_book_and_an_incomplete_pair_are_never_queued(pair):  # noqa: 
 
 
 def test_alignment_runs_on_its_own_queue():
-    route = settings.CELERY_TASK_ROUTES[
-        "almonium_studio.catalog.tasks.align_edition_sentences"
-    ]
+    route = settings.CELERY_TASK_ROUTES["almonium_studio.catalog.tasks.align_edition_sentences"]
     assert route == {"queue": settings.SENTENCE_ALIGNMENT_QUEUE}
 
 

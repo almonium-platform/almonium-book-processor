@@ -327,9 +327,7 @@ def test_a_failed_run_flags_the_edition_and_a_retry_reuses_finished_calls(source
 
 
 def test_a_transient_provider_error_is_retried_within_the_call(source, ukrainian, monkeypatch):
-    monkeypatch.setattr(
-        "almonium_studio.catalog.metadata_translation.time.sleep", lambda _: None
-    )
+    monkeypatch.setattr("almonium_studio.catalog.metadata_translation.time.sleep", lambda _: None)
     analysed(source, 1, ["Walton writes home."])
     run = queue_metadata_translation(str(ukrainian.id))
     provider = Provider(flaky_calls=2)

@@ -118,9 +118,7 @@ def fake_openai(monkeypatch, settings, *, proposal=None, error=None) -> dict:
             },
         }
 
-    monkeypatch.setattr(
-        "almonium_studio.ai.openai_provider.OpenAIBatchProvider.respond", respond
-    )
+    monkeypatch.setattr("almonium_studio.ai.openai_provider.OpenAIBatchProvider.respond", respond)
     return calls
 
 

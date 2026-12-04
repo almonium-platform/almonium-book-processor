@@ -458,9 +458,7 @@ def test_revision_refresh_leaves_inferred_alignment_alone(monkeypatch) -> None:
         lambda edition_id: None,
     )
     aligned = []
-    monkeypatch.setattr(
-        "almonium_studio.catalog.tasks.align_edition_to_source.run", aligned.append
-    )
+    monkeypatch.setattr("almonium_studio.catalog.tasks.align_edition_to_source.run", aligned.append)
 
     refresh_edition_after_revision.run(str(source.id))
     refresh_edition_after_revision.run(str(target.id))

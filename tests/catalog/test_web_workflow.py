@@ -1375,9 +1375,7 @@ def test_publication_requires_source_release_before_queueing(client, monkeypatch
     target.save(update_fields=["status", "cefr_level"])
     reader_staff(client, "source-publication-gate")
     queued = []
-    monkeypatch.setattr(
-        "almonium_studio.catalog.views.publish_edition.delay", queued.append
-    )
+    monkeypatch.setattr("almonium_studio.catalog.views.publish_edition.delay", queued.append)
     assert publication_blocker(target) == f"Publish the source edition first: {source.slug}."
     response = client.post(reverse("catalog:publish-edition", args=[target.id]), follow=True)
     assert "Publish the source edition first" in response.content.decode()
@@ -1561,9 +1559,7 @@ def test_revision_refresh_skips_alignment_for_a_parallel_edition(client, monkeyp
         "analyze_edition_lexicon",
         "analyze_edition_source_quality",
     ):
-        monkeypatch.setattr(
-            f"almonium_studio.catalog.tasks.{name}.run", lambda edition_id: None
-        )
+        monkeypatch.setattr(f"almonium_studio.catalog.tasks.{name}.run", lambda edition_id: None)
 
     refresh_edition_after_revision.run(str(edition.id))
     assert aligned == []

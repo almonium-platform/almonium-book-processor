@@ -467,9 +467,7 @@ def test_an_ordered_translation_that_lands_clean_goes_out_after_its_split(monkey
     monkeypatch.setattr(
         "almonium_studio.catalog.tasks.split_edition_sentences", FakeTask(log, "split")
     )
-    monkeypatch.setattr(
-        "almonium_studio.catalog.tasks.publish_edition", FakeTask(log, "publish")
-    )
+    monkeypatch.setattr("almonium_studio.catalog.tasks.publish_edition", FakeTask(log, "publish"))
     edition = started_job(status=Edition.Status.READY)
 
     assert continue_after_translation(str(edition.id)) is True
@@ -487,9 +485,7 @@ def test_a_translation_that_needs_review_or_was_not_ordered_only_gets_its_split(
     monkeypatch.setattr(
         "almonium_studio.catalog.tasks.split_edition_sentences", FakeTask(log, "split")
     )
-    monkeypatch.setattr(
-        "almonium_studio.catalog.tasks.publish_edition", FakeTask(log, "publish")
-    )
+    monkeypatch.setattr("almonium_studio.catalog.tasks.publish_edition", FakeTask(log, "publish"))
     edition = started_job(status=status, auto_publish=auto_publish)
 
     assert continue_after_translation(str(edition.id)) is False
@@ -661,9 +657,7 @@ def test_the_publication_payload_names_the_edition_and_the_job_that_asked_for_it
         sent["payload"] = payload
         return {"bookId": str(uuid.uuid4())}
 
-    monkeypatch.setattr(
-        "almonium_studio.catalog.publication._signed_post", fake_signed_post
-    )
+    monkeypatch.setattr("almonium_studio.catalog.publication._signed_post", fake_signed_post)
 
     publish_to_almonium(edition)
 

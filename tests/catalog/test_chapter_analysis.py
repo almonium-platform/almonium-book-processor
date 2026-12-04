@@ -746,9 +746,7 @@ def test_broker_failure_is_visible_and_same_job_can_be_requeued(
     def unavailable(_):
         raise ConnectionError("queue unavailable")
 
-    monkeypatch.setattr(
-        "almonium_studio.catalog.tasks.analyze_edition_chapters.delay", unavailable
-    )
+    monkeypatch.setattr("almonium_studio.catalog.tasks.analyze_edition_chapters.delay", unavailable)
     with (
         pytest.raises(ValueError, match="job queue"),
         django_capture_on_commit_callbacks(execute=True),

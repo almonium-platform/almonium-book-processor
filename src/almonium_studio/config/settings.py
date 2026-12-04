@@ -408,9 +408,7 @@ CELERY_TASK_ROUTES = {
         GLOSS_WRITER or OPENAI_TRANSLATION_QUALITY_MODEL,
         plans=AI_PLANS,
     ),
-    "almonium_studio.catalog.tasks.align_edition_sentences": {
-        "queue": SENTENCE_ALIGNMENT_QUEUE
-    },
+    "almonium_studio.catalog.tasks.align_edition_sentences": {"queue": SENTENCE_ALIGNMENT_QUEUE},
     # queued only where a plan serves the model (sentence_adjudication.queue_after)
     "almonium_studio.catalog.tasks.adjudicate_sentence_alignment": {"queue": PLAN_QUEUE},
     "almonium_studio.catalog.tasks.adjudicate_joined_alignment": {"queue": PLAN_QUEUE},

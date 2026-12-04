@@ -257,9 +257,7 @@ def test_register_migration_backfills_only_recognized_machine_credits() -> None:
         edition_type=Edition.EditionType.MACHINE_TRANSLATION,
         translator="AI (unknown)",
     )
-    migration = import_module(
-        "almonium_studio.catalog.migrations.0021_edition_literary_register"
-    )
+    migration = import_module("almonium_studio.catalog.migrations.0021_edition_literary_register")
     migration.backfill_register(apps, SimpleNamespace(connection=connection))
     for index, register in enumerate(Edition.LiteraryRegister.values):
         assert Edition.objects.get(slug=f"legacy-{index}").literary_register == register

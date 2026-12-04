@@ -236,9 +236,7 @@ def test_a_queued_request_is_answered_by_a_plan_worker_and_read_back(client, mon
 
     monkeypatch.setenv("ALMONIUM_STUDIO_PUBLISHER_SECRET", "s3cret")
     queued = []
-    monkeypatch.setattr(
-        "almonium_studio.catalog.tasks.answer_outside_request.delay", queued.append
-    )
+    monkeypatch.setattr("almonium_studio.catalog.tasks.answer_outside_request.delay", queued.append)
     secret = {"HTTP_X_ALMONIUM_STUDIO_SECRET": "s3cret"}
 
     assert (
