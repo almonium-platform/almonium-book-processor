@@ -16,7 +16,7 @@ from almonium_studio.catalog.models import LexiconWriter
 def every_backend_offered(settings):
     """These tests are of the passes themselves; which backends a machine offers has its own."""
 
-    settings.LEXICON_PUBLISH_TARGETS = ["local", "staging", "prod"]
+    settings.LEXICON_PUBLISH_TARGETS = ["local", "dictionary"]
 
 
 pytestmark = pytest.mark.django_db
@@ -277,25 +277,25 @@ def test_lexicon_publish_queues_ingests_and_publishes_on_the_host(client, host):
 
     response = client.post(
         reverse("catalog:lexicon-publish"),
-        {"target": "staging", "languages": "en", "back": "dashboard"},
+        {"target": "dictionary", "languages": "en", "back": "dashboard"},
     )
     assert response.url == reverse("catalog:dashboard") + "#entries"
     run = LexiconPublishRun.objects.get()
-    assert (run.target, run.languages, run.status) == ("staging", "en", "queued")
+    assert (run.target, run.languages, run.status) == ("dictionary", "en", "queued")
 
     # duplicate request while queued is refused
     client.post(
         reverse("catalog:lexicon-publish"),
-        {"target": "staging", "languages": "en", "back": "dashboard"},
+        {"target": "dictionary", "languages": "en", "back": "dashboard"},
     )
     assert LexiconPublishRun.objects.count() == 1
 
-    # configure staging target in host-side env file
+    # configure the dictionary target in host-side env file
     cfg = host / "home" / ".config" / "almonium"
     cfg.mkdir(parents=True, exist_ok=True)
     (cfg / "lexicon-targets.env").write_text(
-        "LEXICON_STAGING_URL=https://staging.api.almonium.com/v1\n"
-        "LEXICON_STAGING_SECRET=super-secret\n",
+        "LEXICON_DICTIONARY_URL=https://lexicon.almonium.com/v1\n"
+        "LEXICON_DICTIONARY_SECRET=super-secret\n",
         encoding="utf-8",
     )
 
@@ -319,17 +319,17 @@ def test_lexicon_publish_queues_ingests_and_publishes_on_the_host(client, host):
     run.refresh_from_db()
     assert run.status == LexiconPublishRun.Status.SUCCEEDED
     assert (run.accepted, run.rejected) == (42, 0)
-    assert any("lexicon publish -> staging: 42 accepted, 0 rejected" in line for line in done)
+    assert any("lexicon publish -> dictionary: 42 accepted, 0 rejected" in line for line in done)
     script_calls = [c for c in calls if c[0][0] != "systemctl"]
     assert len(script_calls) == 2
     assert "ingest_v4.py" in script_calls[0][0][1] and "--langs" in script_calls[0][0]
     assert "publish_entries.py" in script_calls[1][0][1]
     assert "--backend" in script_calls[1][0]
-    assert "https://staging.api.almonium.com/v1" in script_calls[1][0]
+    assert "https://lexicon.almonium.com/v1" in script_calls[1][0]
     assert script_calls[1][1].get("ALMONIUM_STUDIO_PUBLISHER_SECRET") == "super-secret"
 
     page = client.get(reverse("catalog:dashboard")).content.decode()
-    assert "Publish to Staging" in page and "42 accepted" in page
+    assert "Publish to Dictionary" in page and "42 accepted" in page
 
 
 def test_lexicon_publish_syncs_cached_audio_clips_after_publishing(host):
@@ -483,11 +483,11 @@ def test_a_host_without_this_code_is_told_what_the_page_wants_and_says_what_it_f
 def test_a_host_without_this_code_runs_the_publish_passes_and_says_how_each_went():
     from almonium_studio.catalog.models import LexiconPublishRun
 
-    asked = lexicon_writers.request_publish(target="staging", languages="en,de", by="owner")
+    asked = lexicon_writers.request_publish(target="dictionary", languages="en,de", by="owner")
     lexicon_writers.request_publish(target="local", by="owner")  # the laptop's own, not a host's
 
     assert lexicon_writers.publishes_wanted() == [
-        {"id": asked.id, "target": "staging", "languages": "en,de"}
+        {"id": asked.id, "target": "dictionary", "languages": "en,de"}
     ]
 
     lexicon_writers.record_publish({"id": asked.id, "status": "running"})
@@ -509,17 +509,19 @@ def test_a_host_without_this_code_runs_the_publish_passes_and_says_how_each_went
     assert asked.finished_at
 
     # a pass the host's timer started by itself gets a row of its own
-    own = lexicon_writers.record_publish({"target": "prod", "status": "succeeded", "accepted": 12})
+    own = lexicon_writers.record_publish(
+        {"target": "dictionary", "status": "succeeded", "accepted": 12}
+    )
     row = LexiconPublishRun.objects.get(id=own)
     assert (row.target, row.status, row.accepted, row.requested_by) == (
-        "prod",
+        "dictionary",
         "succeeded",
         12,
         "the host's timer",
     )
 
     with pytest.raises(ValueError):
-        lexicon_writers.record_publish({"target": "prod", "status": "queued"})
+        lexicon_writers.record_publish({"target": "dictionary", "status": "queued"})
 
 
 @pytest.mark.django_db
@@ -528,11 +530,11 @@ def test_a_machine_offers_only_the_backends_it_is_to_fill(settings):
     assert [t["name"] for t in lexicon_writers.publish_summary()["targets"]] == ["local"]
     assert lexicon_writers.publish_summary()["automatic"] is False
     with pytest.raises(ValueError, match="filled from the Oracle host"):
-        lexicon_writers.request_publish(target="prod", by="owner")
+        lexicon_writers.request_publish(target="dictionary", by="owner")
 
-    settings.LEXICON_PUBLISH_TARGETS = ["staging", "prod"]  # production's page
+    settings.LEXICON_PUBLISH_TARGETS = ["dictionary"]  # production's page
     summary = lexicon_writers.publish_summary()
-    assert [t["name"] for t in summary["targets"]] == ["staging", "prod"]
+    assert [t["name"] for t in summary["targets"]] == ["dictionary"]
     assert summary["automatic"] is True
 
     settings.LEXICON_PUBLISH_TARGETS = []  # staging's page: nothing to press

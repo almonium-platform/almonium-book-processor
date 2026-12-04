@@ -174,13 +174,14 @@ def request_publish(*, target: str, languages: str = "", by: str = "") -> Lexico
 
 
 def publish_targets() -> tuple[str, ...]:
-    """The backends this machine's page publishes to (``LEXICON_PUBLISH_TARGETS``)."""
+    """Where this machine's page publishes entries (``LEXICON_PUBLISH_TARGETS``): ``local`` is
+    the dictionary service on this machine, ``dictionary`` the deployed one."""
 
     return tuple(name for name in PUBLISH_TARGETS if name in settings.LEXICON_PUBLISH_TARGETS)
 
 
 def publish_summary() -> dict:
-    """Latest publish run per target, plus whether staging succeeded more recently than prod."""
+    """Latest publish run per target this machine's page offers."""
 
     offered = publish_targets()
     if not offered:
@@ -188,14 +189,6 @@ def publish_summary() -> dict:
     latest = {}
     for target in PUBLISH_TARGETS:
         latest[target] = LexiconPublishRun.objects.filter(target=target).first()
-    staging = latest.get("staging")
-    prod = latest.get("prod")
-    staging_ok = bool(staging and staging.status == LexiconPublishRun.Status.SUCCEEDED)
-    staging_ahead = staging_ok and (
-        prod is None
-        or prod.status != LexiconPublishRun.Status.SUCCEEDED
-        or (staging.finished_at and prod.finished_at and staging.finished_at >= prod.finished_at)
-    )
     return {
         "targets": [
             {
@@ -212,8 +205,6 @@ def publish_summary() -> dict:
         ],
         # the host's timer publishes what is new by itself; a press sends everything again
         "automatic": "local" not in offered,
-        "staging_ok": staging_ok,
-        "staging_ahead": staging_ahead,
     }
 
 

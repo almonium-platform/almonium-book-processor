@@ -53,13 +53,15 @@ here. The laptop and production each show their own.
   most. The five-minute sync shares no entry that still waits for a mend.
   "Broken entries" under Entries shows the outcome and the words still out.
   The backend's `docs/LEXICON.md`, "Broken entries", has the rest.
-- **Entries reach the staging and production backends from the Oracle host,
-  by themselves.** Its timer `almonium-lexicon-publish.timer` (infra,
+- **Entries reach the dictionary service from the Oracle host, by
+  themselves.** Its timer `almonium-lexicon-publish.timer` (infra,
   `ansible/files/lexicon/publish-entries`) ingests and publishes what is new
-  every 15 minutes, staging first, and each pass shows under Entries on
-  production's dashboard. "Send everything again" there does that. The
-  laptop's page offers `local` only (`LEXICON_PUBLISH_TARGETS`), so that one
-  place decides what staging and production hold. The clean entries with
+  every five minutes to `lexicon.almonium.com`, which production and staging
+  both read, and each pass shows under Entries on the studio's dashboard as
+  the target "Dictionary" ("prod" until 4 December 2026). "Send everything
+  again" there does that. The laptop's page offers `local` only, the
+  dictionary service on the laptop (`LEXICON_PUBLISH_TARGETS`), so that one
+  place decides what the deployed dictionary holds. The clean entries with
   the sense ids (`out/lexicon-s4`) are in the data repository since
   3 December 2026 and reach every machine with the sync.
 - **Single questions have their own lane where `ASK_QUEUE` is set.**

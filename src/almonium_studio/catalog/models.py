@@ -1525,8 +1525,8 @@ class LexiconPublishRun(TimestampedModel):
 
     class Target(models.TextChoices):
         LOCAL = "local", "Local"
-        STAGING = "staging", "Staging"
-        PROD = "prod", "Prod"
+        # the deployed dictionary service, which production and staging both read
+        DICTIONARY = "dictionary", "Dictionary"
 
     class Status(models.TextChoices):
         QUEUED = "queued", "Queued"

@@ -14,6 +14,9 @@ keeps only what is open. Cross-repository work names its repository.
   names. It makes the books, answers the dictionary writers' AI calls and runs
   them from its dashboard. Kept: the Modal app `almonium-books-embeddings` and
   the backup repository `almonium-books-laptop`.
+- The Entries page's publish targets are `local` and `dictionary` (the deployed
+  dictionary service); `staging` and `prod` are gone, with the rule that staging
+  goes first (migration 0064 renames the stored runs).
 - The Oracle server sums its written entries for production's Entries page
   (infra `almonium-lexicon-status.timer`, `LEXICON_STATUS_FILE`).
 
