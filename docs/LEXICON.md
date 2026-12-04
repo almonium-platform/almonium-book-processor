@@ -156,7 +156,7 @@ Today, for schema 4:
     it has not taken yet (`publish_entries.py --changed-only`, which remembers what was accepted in
     `out/lexicon-s4/_published/`). The host is the machine that publishes there, so that one place
     decides what the dictionary holds; the owner's machine publishes to the local service.
-    Infra: `ansible/files/lexicon/publish-entries`.
+    `lexicon/host/publish-entries`, which infra installs.
 
 Steps 3, 7 and 8 are models, 7 only for the entries a program has named. Steps 2, 4, 5 and 6 are programs: they cost nothing, give the same answer
 every time, and can be run again over every entry whenever a rule is added. A fault found in a

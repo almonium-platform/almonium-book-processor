@@ -47,6 +47,9 @@ before changing the shapes, the prompts or the writers.
   not in the image. The server runs them from its own checkout, set up by
   infra's `playbook-setup-lexicon-workspace.yaml`. `pytest` runs their tests
   (`lexicon/tests`); ruff does not cover them.
+- `lexicon/host/` holds the three programs the server's timers run (start the
+  writers the Entries page asks for, publish, repair). Infra installs them from
+  the server's checkout and owns only the timers.
 - Their data is not in this repository: written entries are `lexicon/out/`,
   the work tree of the private `almonium-lexicon-data` repository; the
   Wiktionary tables under `lexicon/wiktionary/` are built on each host.

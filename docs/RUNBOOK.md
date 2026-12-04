@@ -55,7 +55,7 @@ here. The laptop and production each show their own.
   `docs/LEXICON.md`, "Broken entries", has the rest.
 - **Entries reach the dictionary service from the Oracle host, by
   themselves.** Its timer `almonium-lexicon-publish.timer` (infra,
-  `ansible/files/lexicon/publish-entries`) ingests and publishes what is new
+  `lexicon/host/publish-entries` here, installed by infra) ingests and publishes what is new
   every five minutes to `lexicon.almonium.com`, which production and staging
   both read, and each pass shows under Entries on the studio's dashboard as
   the target "Dictionary" ("prod" until 4 December 2026). "Send everything
