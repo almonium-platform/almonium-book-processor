@@ -476,6 +476,24 @@ class PromotionRemovalView(APIView):
             return Response({"message": str(error)}, status=status.HTTP_400_BAD_REQUEST)
 
 
+class PromotionCoverDecisionView(APIView):
+    """The studio where covers are judged hands over a decision (catalog/covers.py): it is kept
+    and this environment's API and mirrors are told. Nothing is asked of a model here."""
+
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [PromotionPermission]
+
+    def post(self, request):
+        from almonium_studio.catalog.covers import CoverError, receive
+
+        try:
+            return Response(receive(dict(request.data)))
+        except ValueError as error:
+            return Response({"message": str(error)}, status=status.HTTP_400_BAD_REQUEST)
+        except CoverError as error:
+            return Response({"message": str(error)}, status=status.HTTP_502_BAD_GATEWAY)
+
+
 class PromotionExportView(APIView):
     """The bundle an edition would be promoted as, for a puller to import."""
 

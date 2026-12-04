@@ -14,6 +14,8 @@ keeps only what is open. Cross-repository work names its repository.
   names. It makes the books, answers the dictionary writers' AI calls and runs
   them from its dashboard. Kept: the Modal app `almonium-books-embeddings` and
   the backup repository `almonium-books-laptop`.
+- Cover decisions are kept (`CoverDecision`, migration 0065) and the sync pushes them to the
+  deployed studio, which tells production's API and staging's without asking a model.
 - The Entries page's publish targets are `local` and `dictionary` (the deployed
   dictionary service); `staging` and `prod` are gone, with the rule that staging
   goes first (migration 0064 renames the stored runs).

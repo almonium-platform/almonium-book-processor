@@ -448,11 +448,52 @@ def choose_cover(
                 notes.append(fitting["note"])
     if not decision["chosen"]:
         decision["reason"] = " ".join(note for note in notes if note)[:1000]
-    status = almonium("/decisions", decision, method="PUT")["status"]
+    status = tell(decision)
+    keep(decision)
+    return {"status": status, "reason": decision["reason"] or "", "cost_usd": cost}
+
+
+def tell(decision: dict[str, Any]) -> str:
+    """Tell this environment's API and its mirrors of a decision; the API's status for it."""
+
     from almonium_studio.catalog.publication import announce_to_mirrors
 
+    status = almonium("/decisions", decision, method="PUT")["status"]
     # a mirror's shelf shows the same cover; the decision carries everything it needs
     announce_to_mirrors(
         "/internal/covers/decisions", decision, failure="Cover decision failed", method="PUT"
     )
-    return {"status": status, "reason": decision["reason"] or "", "cost_usd": cost}
+    return status
+
+
+def keep(decision: dict[str, Any], decided_at=None) -> bool:
+    """Remember a decision so the sync can carry it; False when a newer one is already kept."""
+
+    from django.utils import timezone
+
+    from almonium_studio.catalog.models import CoverDecision
+
+    decided_at = decided_at or timezone.now()
+    kept = CoverDecision.objects.filter(work_slug=decision["workSlug"]).first()
+    if kept and kept.decided_at >= decided_at:
+        return False
+    CoverDecision.objects.update_or_create(
+        work_slug=decision["workSlug"],
+        defaults={"decision": decision, "decided_at": decided_at},
+    )
+    return True
+
+
+def receive(row: dict[str, Any]) -> dict[str, Any]:
+    """A decision another studio made (the laptop's, pushed by the sync): kept, and told to this
+    environment's API and mirrors. No model is asked. An older one than is kept is left."""
+
+    from django.utils.dateparse import parse_datetime
+
+    decision = row.get("decision")
+    decided_at = parse_datetime(str(row.get("decided_at") or ""))
+    if not isinstance(decision, dict) or not decision.get("workSlug") or decided_at is None:
+        raise ValueError("A cover decision needs its decision and when it was decided.")
+    if not keep(decision, decided_at):
+        return {"taken": False, "status": "an equal or newer decision is kept here"}
+    return {"taken": True, "status": tell(decision)}

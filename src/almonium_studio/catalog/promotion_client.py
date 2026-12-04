@@ -23,6 +23,7 @@ CAPABILITIES_PATH = "/api/v1/internal/promotions/capabilities/"
 IMPORT_PATH = "/api/v1/internal/promotions/"
 EXPORTS_PATH = "/api/v1/internal/promotions/exports/"
 REMOVALS_PATH = "/api/v1/internal/promotions/removals/"
+COVER_DECISIONS_PATH = "/api/v1/internal/promotions/cover-decisions/"
 # A small answer about what the target runs; and a whole edition landing in
 # one transaction, or being bundled, which stays under the request timeout.
 CAPABILITIES_TIMEOUT_SECONDS = 15
@@ -142,6 +143,21 @@ class PromotionClient:
             request,
             timeout=IMPORT_TIMEOUT_SECONDS,
             failure=f"Telling {self.target.name} of a removal failed",
+        )
+
+    def cover_decision(self, row: dict[str, Any]) -> dict[str, Any]:
+        """Hand the target a cover decision made here (catalog/covers.py, ``receive``)."""
+
+        request = Request(
+            f"{self.base_url}{COVER_DECISIONS_PATH}",
+            data=json.dumps(row).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        return self._request(
+            request,
+            timeout=IMPORT_TIMEOUT_SECONDS,
+            failure=f"Telling {self.target.name} of a cover decision failed",
         )
 
     def pull(self, slug: str) -> bytes:

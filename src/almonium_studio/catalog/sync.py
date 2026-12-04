@@ -359,12 +359,39 @@ def sync_with(peer: str, *, dry_run: bool = False) -> SyncRun:
                 current, SyncRun.Status.BLOCKED, f"{peer} runs a build without the sync yet."
             )
         _compare_and_act(current, client, listing)
+        _push_cover_decisions(current, client)
         return _finish(current, SyncRun.Status.DONE, "")
     except PromotionError as error:
         return _finish(current, SyncRun.Status.FAILED, str(error))
     except Exception as error:  # a pass must always end, or the next one waits an hour
         logger.exception("Sync with %s failed", peer)
         return _finish(current, SyncRun.Status.FAILED, str(error)[:2000])
+
+
+def _push_cover_decisions(current: Pass, client) -> None:
+    """Hand the peer every cover decision it has not taken yet (catalog/covers.py). Only the
+    side that pushes does this: covers are judged where it runs. One that fails is said in the
+    pass and tried again on the next; it holds no book up."""
+
+    from almonium_studio.catalog.models import CoverDecision
+
+    if not settings.SYNC_PUSH or current.dry_run:
+        return
+    for kept in CoverDecision.objects.all():
+        stamp = kept.decided_at.isoformat()
+        if kept.sent_to.get(current.peer) == stamp:
+            continue
+        try:
+            client.cover_decision({"decision": kept.decision, "decided_at": stamp})
+        except PromotionError as error:
+            logger.warning(
+                "Cover decision for %s not taken by %s: %s", kept.work_slug, current.peer, error
+            )
+            current.note("covers_failed", kept.work_slug)
+            continue
+        kept.sent_to[current.peer] = stamp
+        kept.save(update_fields=["sent_to", "updated_at"])
+        current.note("covers_sent", kept.work_slug)
 
 
 def _finish(current: Pass, status: str, note: str) -> SyncRun:
@@ -730,6 +757,8 @@ SUMMARY_WORDS = [
     ("removals_held", "removals held"),
     ("conflicts", "conflicts"),
     ("failed", "failed"),
+    ("covers_sent", "cover decisions sent"),
+    ("covers_failed", "cover decisions not taken"),
     ("waiting", "waiting for the peer to pull"),
     ("later", "left for the next pass"),
     ("not_fingerprinted", "not fingerprinted yet"),

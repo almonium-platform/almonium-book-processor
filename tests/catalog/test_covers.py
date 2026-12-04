@@ -28,7 +28,7 @@ BRIDGE = {**FRONTISPIECE, "title": "File:Geneva lake 1820.jpg", "foundIn": "Sear
 
 
 @pytest.fixture(autouse=True)
-def plans(settings):
+def plans(settings, db):
     settings.AI_PLANS = "codex,claude-code,antigravity"
 
 
@@ -255,3 +255,20 @@ def test_no_cover_is_judged_where_the_judge_is_left_unnamed(settings):
     settings.COVER_JUDGE = ""
     # plans are signed in here for other work; covers come from elsewhere by sync
     assert covers.judge_here() is False
+
+
+def test_a_decision_is_kept_for_the_sync_to_carry(monkeypatch):
+    from almonium_studio.catalog.models import CoverDecision
+
+    monkeypatch.setattr(covers, "almonium", Almonium([FRONTISPIECE]))
+    gateway_saying(
+        monkeypatch,
+        {"pick": 1, "reason": "The frontispiece."},
+        {"acceptable": True, "focus_x": 50, "focus_y": 40, "reason": "Clear."},
+    )
+
+    covers.choose_cover("frankenstein", sheets_of=sheets_of)
+
+    kept = CoverDecision.objects.get()
+    assert kept.work_slug == "frankenstein" and kept.decision["chosen"] == FRONTISPIECE
+    assert kept.sent_to == {}

@@ -15,6 +15,7 @@ from almonium_studio.api.views import (
     PrivateImportSourceView,
     PrivateImportView,
     PromotionCapabilitiesView,
+    PromotionCoverDecisionView,
     PromotionExportListView,
     PromotionExportView,
     PromotionImportView,
@@ -55,6 +56,11 @@ urlpatterns = [
         "internal/promotions/removals/",
         PromotionRemovalView.as_view(),
         name="promotion-removals",
+    ),
+    path(
+        "internal/promotions/cover-decisions/",
+        PromotionCoverDecisionView.as_view(),
+        name="promotion-cover-decisions",
     ),
     path(
         "internal/promotions/exports/<slug:slug>/",

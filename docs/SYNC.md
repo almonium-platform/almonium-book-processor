@@ -120,6 +120,17 @@ button.
 A pass calls no model: a bundle is data. Publishing a pulled book asks for its cover where the
 judge's plan is signed in (the laptop), once per work.
 
+### Cover decisions travel with the pass
+
+A cover is judged once, on the laptop, and paid for once. The decision (the chosen Commons
+file, the focus point, the reason) is kept in `CoverDecision` and each pass of the side that
+pushes (`SYNC_PUSH`) hands the peer every decision it has not taken yet
+(`POST /api/v1/internal/promotions/cover-decisions/`). The peer keeps it and tells its own API
+and its mirrors, which fetch the file from Commons themselves; no model is asked there. A
+decision made again is sent again; one the peer could not take is tried on the next pass and
+shows in the pass as "cover decisions not taken". Until 4 December 2026 a decision reached only
+the laptop's own backend, so production showed 15 covers of the laptop's 104.
+
 ### The laptop is the source
 
 On 2 December 2026 the laptop pulled older copies from staging and production over 52 of its own

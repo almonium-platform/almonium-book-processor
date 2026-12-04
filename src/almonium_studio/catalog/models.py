@@ -956,6 +956,27 @@ class ReviewDecision(TimestampedModel):
         ordering = ["-created_at"]
 
 
+class CoverDecision(TimestampedModel):
+    """What was decided about a work's cover, as Almonium was told (catalog/covers.py).
+
+    The decision is made once, where the judge's plan is signed in, and paid for once. It is
+    kept here so the sync can carry it to the deployed studio, which tells its own API and the
+    mirrors without asking a model. ``sent_to`` holds, per peer, the ``decided_at`` it last
+    took; a newer decision is sent again.
+    """
+
+    work_slug = models.CharField(max_length=180, unique=True)
+    decision = models.JSONField()
+    decided_at = models.DateTimeField()
+    sent_to = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["work_slug"]
+
+    def __str__(self) -> str:
+        return self.work_slug
+
+
 class EditionTombstone(TimestampedModel):
     """What survives a purged edition: its identity and its cost, never its text.
 

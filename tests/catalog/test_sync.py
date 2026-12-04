@@ -16,6 +16,7 @@ from almonium_studio.catalog.models import (
     SyncRun,
 )
 from almonium_studio.catalog.promotion import (
+    PromotionError,
     export_bundle,
     export_listing,
     import_bundle,
@@ -261,6 +262,12 @@ class Peer:
     def remove(self, removal):
         self.told_removed.append(removal["slug"])
         return {"removed": True}
+
+    def cover_decision(self, row):
+        if row["decision"]["workSlug"] in getattr(self, "refuses", ()):
+            raise PromotionError("the API is restarting")
+        self.__dict__.setdefault("covers", []).append(row)
+        return {"taken": True, "status": "APPROVED"}
 
 
 @pytest.fixture
@@ -615,3 +622,71 @@ def test_the_dashboard_switches_auto_publish(staff_client):
 
     assert publish_switch().auto_publish is False
     assert "Turn auto-publish on" in staff_client.get("/").content.decode()
+
+
+DECISION = {
+    "workSlug": "frankenstein",
+    "chosen": {"pageUrl": "https://commons.wikimedia.org/wiki/File:F.jpg", "mime": "image/jpeg"},
+    "focusX": 50,
+    "focusY": 40,
+    "reason": "The frontispiece.",
+    "model": "claude-sonnet-5-5",
+}
+
+
+@pytest.mark.django_db
+def test_a_cover_decision_is_pushed_once_and_again_only_when_it_is_decided_anew(peer, settings):
+    from almonium_studio.catalog import covers
+
+    settings.SYNC_PUSH = True
+    covers.keep(DECISION)
+    covers.keep({**DECISION, "workSlug": "dracula"})
+    peer.refuses = {"dracula"}
+
+    run = sync.sync_with("prod")
+
+    assert [row["decision"]["workSlug"] for row in peer.covers] == ["frankenstein"]
+    assert run.summary["covers_sent"] == ["frankenstein"]
+    assert run.summary["covers_failed"] == ["dracula"]
+
+    peer.refuses = set()
+    sync.sync_with("prod")
+    sync.sync_with("prod")
+    assert [row["decision"]["workSlug"] for row in peer.covers] == ["frankenstein", "dracula"]
+
+    covers.keep({**DECISION, "reason": "A better one."})
+    sync.sync_with("prod")
+    assert peer.covers[-1]["decision"]["reason"] == "A better one."
+
+
+@pytest.mark.django_db
+def test_a_side_that_only_pulls_pushes_no_cover_decision(peer):
+    from almonium_studio.catalog import covers
+
+    covers.keep(DECISION)
+    sync.sync_with("prod")
+    assert not hasattr(peer, "covers")
+
+
+@pytest.mark.django_db
+def test_a_received_cover_decision_is_kept_and_told_without_asking_a_model(monkeypatch):
+    from django.urls import reverse
+
+    from almonium_studio.catalog import covers
+    from almonium_studio.catalog.models import CoverDecision
+
+    told = []
+    monkeypatch.setattr(covers, "tell", lambda decision: told.append(decision) or "APPROVED")
+    client = APIClient()
+    url = reverse("promotion-cover-decisions")
+    row = {"decision": DECISION, "decided_at": "2026-11-28T10:00:00+00:00"}
+
+    assert client.post(url, row, format="json").status_code in (401, 403)
+    first = client.post(url, row, format="json", **AUTH)
+    again = client.post(url, row, format="json", **AUTH)
+    bad = client.post(url, {"decision": {}}, format="json", **AUTH)
+
+    assert first.json() == {"taken": True, "status": "APPROVED"}
+    assert again.json()["taken"] is False and bad.status_code == 400
+    assert told == [DECISION]
+    assert CoverDecision.objects.get().work_slug == "frankenstein"
