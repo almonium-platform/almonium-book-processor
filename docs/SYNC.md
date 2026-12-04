@@ -79,6 +79,18 @@ fingerprint never matched.
 | at a first meeting, different | different | the newer content goes; a tie is a conflict |
 | has it | removed it a day ago or more | withdraws it from Almonium here, then purges it |
 
+On the laptop (`SYNC_SOURCE`) a book it holds is never replaced by a peer's copy: where the two
+differ, the laptop's copy is pushed, whatever the agreement or the dates say (owner, 5 December
+2026). Books are made only there, and what production adds to a copy by itself is results it
+computed again. Before that rule such a book waited for ever when production's copy looked
+newer: 28 did on 5 December, all of them older copies of the laptop's own work. A removal made
+on production still waits on the laptop for a person.
+
+Every pass also queues the re-split of a ready or published edition with an edited paragraph
+that was never split again (`release_state.resplit_unsplit`): on 2 December 2026 the factory's
+review rewrote paragraphs of 29 published translations and none of their re-splits ran, so
+readers got those paragraphs without sentences and publication's gate refused them after.
+
 A derived edition waits until its source is settled, because its bundle carries the source.
 A book whose production is still running here, or whose source's is, is held back
 (`in_production`) and pushed once the production ends: it changes every few minutes until then.

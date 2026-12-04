@@ -213,8 +213,11 @@ def decide(
     """What to do with one edition between here and one peer. Pure, so it can be read.
 
     On the side that is the source (``SYNC_SOURCE``: the laptop, where every book is made) a
-    peer's copy never replaces or removes an edition this side has: that waits instead. A book
-    only the peer has is still pulled, so a lost laptop can be filled again from production.
+    peer's copy never replaces or removes an edition this side has, and where the two differ
+    this side's goes (owner, 5 December 2026): books are made only here, and what a peer adds
+    to a copy by itself is results it computed again, which the source's own replace. A
+    removal there still waits. A book only the peer has is still pulled, so a lost laptop can
+    be filled again from production.
     """
 
     action = _decide(
@@ -228,10 +231,15 @@ def decide(
         now=now,
         hold=hold,
     )
-    if source and ours is not None and action in (PULL, REMOVE_HERE, HOLD_REMOVAL):
-        # 2 December 2026: a stale change marker and peers that fingerprint the same content
-        # differently made the laptop pull older copies over 52 of its own books overnight
-        return WAIT
+    if source and ours is not None:
+        if action in (PULL, CONFLICT) and theirs is not None:
+            # 5 December 2026: 28 books production held an older copy of waited for ever,
+            # because a first meeting made production's copy look newer
+            return PUSH if can_push else WAIT
+        if action in (PULL, REMOVE_HERE, HOLD_REMOVAL):
+            # 2 December 2026: a stale change marker and peers that fingerprint the same
+            # content differently made the laptop pull older copies over 52 of its own books
+            return WAIT
     return action
 
 
@@ -308,11 +316,16 @@ def sync_all(*, budget_seconds: float = 240, dry_run: bool = False) -> list[Sync
     and bringing this side's fingerprints up to date."""
 
     if not dry_run:
-        from almonium_studio.catalog.release_state import publish_ready_automatically
+        from almonium_studio.catalog.release_state import (
+            publish_ready_automatically,
+            resplit_unsplit,
+        )
 
         published = publish_ready_automatically()
         if published:
             logger.info("Published %s ready edition(s) here", len(published))
+        if resplit := resplit_unsplit():
+            logger.info("Queued the lost re-split of %s", ", ".join(resplit))
     fingerprints(library(), budget_seconds=budget_seconds)
     return [sync_with(peer, dry_run=dry_run) for peer in peers()]
 

@@ -616,6 +616,57 @@ def rated_since_arrival(edition: Edition) -> bool:
     return last is not None and bool(last.summary.get("as_arrived"))
 
 
+# a re-split under way or failed this recently is not queued again yet
+RESPLIT_PATIENCE = timedelta(hours=2)
+RESPLITS_PER_PASS = 10
+
+
+def resplit_unsplit() -> list[str]:
+    """Queue the re-split of every ready or published edition with an edited paragraph that
+    was never split again.
+
+    Every text revision empties the paragraph's sentences and queues the re-split after it
+    (``services._finish_text_revision``). On 2 December 2026 the factory's translation review
+    rewrote paragraphs of 29 published translations and none of those re-splits ran: their
+    readers got paragraphs without sentences, and publication's own gate refused them from
+    then on, so production never published one of them. A ready or published edition passed
+    that gate with every paragraph split, so a paragraph with text and no sentences is such a
+    lost re-split. Returns the slugs queued.
+    """
+
+    from almonium_studio.catalog.models import ContentBlock, PipelineRun
+    from almonium_studio.catalog.tasks import refresh_edition_after_revision
+
+    unsplit = (
+        ContentBlock.objects.filter(
+            sentences=[],
+            edition__status__in=[Edition.Status.READY, Edition.Status.PUBLISHED],
+        )
+        .exclude(text="")
+        .values_list("edition_id", flat=True)
+        .distinct()
+    )
+    recent = set(
+        PipelineRun.objects.filter(
+            edition_id__in=unsplit,
+            stage=PipelineRun.Stage.SENTENCES,
+            updated_at__gte=timezone.now() - RESPLIT_PATIENCE,
+        )
+        # one under way, or one that just failed: not queued again at once
+        .exclude(status=PipelineRun.Status.SUCCEEDED)
+        .values_list("edition_id", flat=True)
+    )
+    queued = []
+    for edition in (
+        Edition.objects.filter(id__in=unsplit)
+        .exclude(id__in=recent)
+        .order_by("slug")[:RESPLITS_PER_PASS]
+    ):
+        refresh_edition_after_revision.delay(str(edition.id))
+        queued.append(edition.slug)
+    return queued
+
+
 def publish_ready_automatically() -> list[Edition]:
     """Publish here every ready public edition that passes its gates, unless switched off.
 

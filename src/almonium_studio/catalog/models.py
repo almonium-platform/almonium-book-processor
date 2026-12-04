@@ -459,6 +459,12 @@ class ContentBlock(TimestampedModel):
         indexes = [
             models.Index(fields=["edition", "align_group"]),
             models.Index(fields=["align_group"], name="catalog_block_align_group_idx"),
+            # a paragraph edited and not split since (release_state.resplit_unsplit)
+            models.Index(
+                fields=["edition"],
+                condition=models.Q(sentences=[]),
+                name="catalog_block_unsplit_idx",
+            ),
         ]
 
     def __str__(self) -> str:

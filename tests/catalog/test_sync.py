@@ -102,13 +102,18 @@ def test_at_a_first_meeting_the_newer_content_wins_and_a_tie_is_for_a_person():
     assert choose(ours=side("a", 1), theirs=side("b", 1)) == CONFLICT
 
 
-def test_on_the_source_a_peers_copy_never_replaces_or_removes_a_book_here():
-    """2 December 2026: older copies from staging and prod came back over 52 laptop books."""
+def test_on_the_source_a_peers_copy_never_replaces_or_removes_a_book_here_and_its_own_goes():
+    """2 December 2026: older copies from staging and prod came back over 52 laptop books.
+    5 December 2026: books production held an older copy of waited for ever instead."""
     old = {"removed_at": (NOW - timedelta(hours=25)).isoformat()}
     source = {"source": True, "can_push": True}
 
-    assert choose(ours=side("a"), theirs=side("b"), base="a", **source) == WAIT
-    assert choose(ours=side("a", 5), theirs=side("b", 1), **source) == WAIT
+    # where the two differ, the source's copy goes: changed there, newer there, or both
+    assert choose(ours=side("a"), theirs=side("b"), base="a", **source) == PUSH
+    assert choose(ours=side("a", 5), theirs=side("b", 1), **source) == PUSH
+    assert choose(ours=side("b"), theirs=side("c"), base="a", **source) == PUSH
+    # a source that may not push waits, and a removal there still waits for a person
+    assert choose(ours=side("a"), theirs=side("b"), base="a", source=True) == WAIT
     assert choose(ours=side("a"), theirs=None, removed_there=old, **source) == WAIT
     # what only this side changed still goes, and a book only the peer has still comes
     assert choose(ours=side("b"), theirs=side("a"), base="a", **source) == PUSH
@@ -749,3 +754,31 @@ def test_a_cover_decision_goes_to_the_peers_the_moment_it_is_made(peer, settings
     monkeypatch.setattr(sync, "promotion_target", lambda name: 1 / 0)
     covers.keep({**DECISION, "workSlug": "dracula"})
     sync.send_cover_decisions()  # an unreachable peer never fails the decision
+
+
+@pytest.mark.django_db
+def test_a_lost_resplit_of_a_published_edition_is_queued_again(monkeypatch):
+    """2 December 2026: paragraphs of 29 published translations were rewritten and never split
+    again; production then refused to publish one of them."""
+
+    from almonium_studio.catalog import release_state, tasks
+    from almonium_studio.catalog.models import PipelineRun
+
+    queued = []
+    monkeypatch.setattr(
+        tasks.refresh_edition_after_revision, "delay", lambda edition_id: queued.append(edition_id)
+    )
+    edited = build_edition(slug="edited-en", status=Edition.Status.PUBLISHED)
+    split = build_edition(slug="split-en", status=Edition.Status.PUBLISHED)
+    draft = build_edition(slug="draft-en", status=Edition.Status.DRAFT)
+    for book in (edited, split, draft):
+        book.blocks.update(sentences=[{"id": "s1", "start": 0, "end": 3}])
+    edited.blocks.filter(id=edited.blocks.first().id).update(sentences=[])
+    draft.blocks.update(sentences=[])  # not split yet, and not meant to be
+
+    assert release_state.resplit_unsplit() == ["edited-en"]
+    assert queued == [str(edited.id)]
+
+    # a re-split under way is left to finish
+    PipelineRun.objects.create(edition=edited, stage=PipelineRun.Stage.SENTENCES)
+    assert release_state.resplit_unsplit() == []

@@ -45,10 +45,13 @@ class Command(BaseCommand):
             if not options["dry_run"]:
                 from almonium_studio.catalog.release_state import (
                     publish_ready_automatically,
+                    resplit_unsplit,
                 )
 
                 published = publish_ready_automatically()
                 self.stdout.write(f"Published {len(published)} ready edition(s) here.")
+                if resplit := resplit_unsplit():
+                    self.stdout.write(f"Queued the lost re-split of {', '.join(resplit)}.")
             # an environment without peers is still one: the laptop reads its fingerprints
             # from the listing, which offers only those already computed. Without this the
             # books pushed here were never fingerprinted and the laptop waited on them for ever.
