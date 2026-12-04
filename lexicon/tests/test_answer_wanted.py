@@ -161,17 +161,19 @@ def test_the_writer_is_loaded_once_and_its_call_is_not_waited_out(monkeypatch):
 
     writer = types.SimpleNamespace(LIVE=False, REWRITE_OLDER=False, write_one=write_one)
     monkeypatch.setitem(sys.modules, "claude_code_writer", writer)
-    monkeypatch.setattr(answer_wanted, "_writer", {})
+    monkeypatch.setattr(answer_wanted, "_writer", {"systems": {}})
     monkeypatch.setattr(lemma_gate, "require", loaded.append)
+    monkeypatch.setattr(lemma_gate, "covered", lambda lang, headword: [])
     monkeypatch.setattr(prompting, "system_prompt", lambda lang: f"rules for {lang}")
     monkeypatch.setattr(answer_wanted, "row", lambda lang, word: {"headword": word, "zipf": 1.0, "set": "wanted"})
 
     assert answer_wanted.write("en", "doomscroll", "claude-opus-5-5", "high") == "1 lexemes"
     assert answer_wanted.write("en", "flummox", "claude-opus-5-5", "high") == "1 lexemes"
     assert answer_wanted.write("de", "Fernweh", "claude-opus-5-5", "high") == "1 lexemes"
+    assert answer_wanted.write("en", "lollygag", "claude-opus-5-5", "high") == "1 lexemes"
 
     assert writer.LIVE and writer.REWRITE_OLDER
-    assert loaded == [["en"], ["de"]]  # a language's table is read when the language changes, not for every word
+    assert loaded == [["en"], ["de"]]  # a language's tables are read once and stay, whatever language comes between
     assert calls[0] == ("claude-opus-5-5", "high", "en", "rules for en", "doomscroll", "wanted")
     with pytest.raises(answer_wanted.Later, match="the gateway holds the call: Claude is off"):
         answer_wanted.write("de", "held", "claude-opus-5-5", "high")

@@ -120,27 +120,36 @@ def written(lang, word):
     return found
 
 
-_writer = {}  # the writer and the language its gate is loaded for
+_writer = {"systems": {}}  # the writer, and the writer's rules for each language whose tables are loaded
 
 
 def writer_for(lang):
-    """The dictionary's writer, loaded once, with the gate's table of the language in hand. A language's table is
-    some 330 MB and takes three seconds to read, so the one last used is kept and another takes its place."""
+    """The dictionary's writer, loaded once, with the language's tables in hand: the gate's (Wiktionary's index) and
+    the spellings the written entries cover. Reading them takes six seconds or more for a language and some 200 to
+    400 MB, so a language read once stays, and English is read when the program starts (warm)."""
     if "module" not in _writer:
         import claude_code_writer
 
         claude_code_writer.LIVE = True  # the call goes to the gateway's live line and is not waited out when held
         claude_code_writer.REWRITE_OLDER = True  # a word with only an older entry is written afresh: a reader waits
         _writer["module"] = claude_code_writer
-    if _writer.get("lang") != lang:
+    if lang not in _writer["systems"]:
         import lemma_gate
         from prompting import system_prompt
 
-        for cached in (lemma_gate.load, lemma_gate.kinds):
-            cached.cache_clear()
         lemma_gate.require([lang])
-        _writer["lang"], _writer["system"] = lang, system_prompt(lang)
-    return _writer["module"], _writer["system"]
+        lemma_gate.covered(lang, "")
+        _writer["systems"][lang] = system_prompt(lang)
+    return _writer["module"], _writer["systems"][lang]
+
+
+def warm(langs):
+    """Read the tables of the languages most asked for before the first word comes, so that it does not wait for them."""
+    for lang in langs:
+        try:
+            writer_for(lang)
+        except Exception as missing:  # a language without its index is refused when a word of it is taken, not here
+            print(f"{lang}: not loaded ahead: {str(missing)[:200]}", flush=True)
 
 
 def write(lang, word, model, effort):
@@ -225,12 +234,15 @@ def main():
     ap.add_argument("--model", default="claude-opus-5-5")
     ap.add_argument("--effort", default="high")
     ap.add_argument("--once", action="store_true", help="answer what is wanted now, at most one word, and end")
+    ap.add_argument("--warm", default="en", help="languages whose tables are read at the start, comma-separated; the others are read at their first word")
     a = ap.parse_args()
     sys.path.insert(0, str(HERE))
     os.chdir(HERE.parent)  # the gate reads its tables from lexicon/ under the checkout
     from studio_env import publisher_secret
 
     secret = publisher_secret()
+    if not a.once:
+        warm([lang for lang in a.warm.split(",") if lang])
     unanswered = 0
     while True:
         asked = time.time()

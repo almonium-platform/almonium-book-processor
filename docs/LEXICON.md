@@ -2506,8 +2506,10 @@ A reader's word now has a way of its own, as a book a reader opens has the `live
 
 - The service holds the program's request for the next word open and answers it the moment a
   lookup wants one (`"hold": 25` seconds, then it is sent again).
-- The writer is loaded once in the program, with the gate's table of the language last used (some
-  330 MB and three seconds to read for English, so one language is kept and another takes its place).
+- The writer is loaded once in the program. A language's tables (the gate's index and the
+  spellings the written entries cover) take six seconds or more to read and 200 to 400 MB, so
+  English is read when the program starts and another language at its first word, and each stays
+  (all six are some 1.3 GB).
 - The call is marked `live` (`ask_gateway(..., live=True)`), and the studio hands a live request to
   `LIVE_ASK_QUEUE`, which production's `asks_live` container alone serves, one at a time. The list
   writers can fill every place of `asks` and a reader's word is still asked at once. The answer of
@@ -2534,6 +2536,12 @@ What can go otherwise:
   through the gateway, so the Entries page's switches and the plan's ceilings hold it like any
   writer. The cache identity is the writer's own: the entry file of the word under
   `out/cc-claude-opus-5-5-v4/<lang>/`, so a word is paid for once.
+
+Measured on staging on 5 December 2026, from pressing lookup to the entry: *lollygag* 18.5 s (the
+program's first word, which still read its tables: the call itself was 9.1 s) and *cattywampus*
+16.5 s, of which the lookup was 1.05 s, the model call 15.3 s (1,559 tokens of entry) and all the
+rest 0.2 s. The wait is now the model call: some four seconds before the first token and about
+seven and a half milliseconds a token after, 8 to 15 s by the size of the entry.
 
 Measured before the live line, on 4 December 2026: *doomscroll* (English, not written before) was
 on the reader's screen 23 s after the request on the owner's machine, 10.7 s of it the model, for
