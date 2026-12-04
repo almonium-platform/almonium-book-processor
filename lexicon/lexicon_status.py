@@ -11,7 +11,7 @@ what changed. Nothing here calls a model.
 
 Output: out/status/status.json (out/status/cache.json holds the remembered checks).
 
-Usage: lexicon_status.py [--queue v4-new]   (run from the studio repository root; the host timer
+Usage: lexicon_status.py [--queue all]   (run from the studio repository root; the host timer
        runs it every quarter of an hour, see the studio's RUNBOOK)
 """
 import argparse, json, re, statistics, sys, time
@@ -171,7 +171,7 @@ def build(queue):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--queue", default="v4-new", help="the headword lists whose untried words are counted")
+    ap.add_argument("--queue", default="all", help="the headword lists whose untried words are counted")
     a = ap.parse_args()
     t0 = time.time()
     s = build(a.queue)

@@ -115,7 +115,7 @@ def add_writer(
         )
     word_list = word_list.strip()
     if not word_list or not all(c.isalnum() or c in "-_" for c in word_list):
-        raise ValueError("Name the headword list as its file is named, e.g. v4-new or en-deep.")
+        raise ValueError("Name the headword list as its file is named, e.g. all.")
     if not 1 <= workers <= MAX_WORKERS:
         raise ValueError(f"A writer has 1 to {MAX_WORKERS} workers.")
     if not 1 <= pause_at_percent <= 100:
