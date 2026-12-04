@@ -4,14 +4,14 @@ from unittest.mock import patch
 
 import pytest
 
-from almonium_book_processor.catalog.models import AIRun, PipelineRun
-from almonium_book_processor.catalog.offline_sentence_alignment import (
+from almonium_studio.catalog.models import AIRun, PipelineRun
+from almonium_studio.catalog.offline_sentence_alignment import (
     queue_alignment,
     run_alignment,
 )
-from almonium_book_processor.catalog.parallel_content import inherited_payload
-from almonium_book_processor.processing import sentence_correspondence
-from almonium_book_processor.processing.sentence_correspondence import _cover_groups, correspond
+from almonium_studio.catalog.parallel_content import inherited_payload
+from almonium_studio.processing import sentence_correspondence
+from almonium_studio.processing.sentence_correspondence import _cover_groups, correspond
 from tests.catalog.test_sentence_alignment import pair  # noqa: F401
 
 pytestmark = pytest.mark.django_db
@@ -30,7 +30,7 @@ def test_offline_job_caches_inverts_and_keeps_review_status(pair, monkeypatch): 
     s.status = "review"
     s.save()
     with patch(
-        "almonium_book_processor.processing.sentence_correspondence.embed_texts",
+        "almonium_studio.processing.sentence_correspondence.embed_texts",
         side_effect=hello,
     ) as encode:
         run = queue_alignment(p.id, s.id)
@@ -56,11 +56,11 @@ def test_local_only_alignment_never_checks_modal(pair):  # noqa: F811
     run = queue_alignment(p.id, s.id, local_only=True)
     with (
         patch(
-            "almonium_book_processor.catalog.offline_sentence_alignment._on_modal",
+            "almonium_studio.catalog.offline_sentence_alignment._on_modal",
             side_effect=AssertionError("Local alignment must not consider Modal"),
         ),
         patch(
-            "almonium_book_processor.processing.sentence_correspondence.embed_texts",
+            "almonium_studio.processing.sentence_correspondence.embed_texts",
             side_effect=hello,
         ),
     ):
@@ -92,7 +92,7 @@ def test_invalid_offsets_refuse_alignment(pair):  # noqa: F811
 def test_uncertain_correspondence_covers_each_index_without_highlights(pair):  # noqa: F811
     p, s = pair
     with patch(
-        "almonium_book_processor.processing.sentence_correspondence.embed_texts",
+        "almonium_studio.processing.sentence_correspondence.embed_texts",
         return_value=[[1, 0], [1, 0], [0, 1], [0, 1]],
     ):
         payload = correspond(p.blocks.get(), s.blocks.get())
@@ -114,7 +114,7 @@ def test_one_to_three_and_oversized_fallback():
         sentences=[{"start": 0, "end": 4}, {"start": 5, "end": 9}, {"start": 10, "end": 16}],
     )
     with patch(
-        "almonium_book_processor.processing.sentence_correspondence.embed_texts",
+        "almonium_studio.processing.sentence_correspondence.embed_texts",
         return_value=[[1, 1, 1], [1, 0, 0], [0, 1, 0], [0, 0, 1]],
     ):
         payload = correspond(p, s)
@@ -122,7 +122,7 @@ def test_one_to_three_and_oversized_fallback():
     assert payload["groups"][0]["secondary"] == [0, 1, 2]
     sentence_correspondence._vectors.clear()  # the model's failure, not a remembered answer
     with patch(
-        "almonium_book_processor.processing.sentence_correspondence.embed_texts",
+        "almonium_studio.processing.sentence_correspondence.embed_texts",
         side_effect=ValueError("Sentence exceeds embedding token limit"),
     ):
         assert correspond(p, s)["method"] == "paragraph_fallback"
@@ -146,7 +146,7 @@ def test_distinct_lower_score_matches_highlight_but_ambiguous_ones_do_not(pair):
     p, s = pair
     # Both true matches score below the old threshold, with distinct alternatives.
     with patch(
-        "almonium_book_processor.processing.sentence_correspondence.embed_texts",
+        "almonium_studio.processing.sentence_correspondence.embed_texts",
         return_value=[[1, 0, 0], [0, 1, 0], [0.79, 0, 0.613], [0, 0.79, 0.613]],
     ):
         payload = correspond(p.blocks.get(), s.blocks.get())
@@ -154,7 +154,7 @@ def test_distinct_lower_score_matches_highlight_but_ambiguous_ones_do_not(pair):
     assert all(g["acceptance"] == "reciprocal_margin" for g in payload["groups"])
     sentence_correspondence._vectors.clear()  # a second, hypothetical model of the same text
     with patch(
-        "almonium_book_processor.processing.sentence_correspondence.embed_texts",
+        "almonium_studio.processing.sentence_correspondence.embed_texts",
         return_value=[[1, 0], [1, 0], [0.79, 0.613], [0.79, 0.613]],
     ):
         payload = correspond(p.blocks.get(), s.blocks.get())
@@ -162,7 +162,7 @@ def test_distinct_lower_score_matches_highlight_but_ambiguous_ones_do_not(pair):
 
 
 def test_chunking_preserves_all_text_and_never_exceeds_encoder_window(monkeypatch):
-    from almonium_book_processor.processing import nlp
+    from almonium_studio.processing import nlp
 
     class Tokenizer:
         def __call__(self, text, **kwargs):
@@ -194,7 +194,7 @@ def test_chunking_preserves_all_text_and_never_exceeds_encoder_window(monkeypatc
 
 
 def test_semicolon_clauses_refine_without_changing_text_or_sentence_spans():
-    from almonium_book_processor.processing.sentence_correspondence import clause_spans
+    from almonium_studio.processing.sentence_correspondence import clause_spans
 
     p = SimpleNamespace(
         text="Yellow skin; black hair; white teeth.", sentences=[{"start": 0, "end": 36}]
@@ -212,7 +212,7 @@ def test_semicolon_clauses_refine_without_changing_text_or_sentence_spans():
         "white teeth.",
     ]
     with patch(
-        "almonium_book_processor.processing.sentence_correspondence.embed_texts",
+        "almonium_studio.processing.sentence_correspondence.embed_texts",
         return_value=[[1, 0, 0], [0, 1, 0], [0, 0, 1]] * 2,
     ):
         result = correspond(p, s, model_name="sentence-transformers/LaBSE")
@@ -220,7 +220,7 @@ def test_semicolon_clauses_refine_without_changing_text_or_sentence_spans():
     assert all(g["certain"] and g["granularity"] == "clause" for g in result["groups"])
     assert len(p.sentences) == 1
     with patch(
-        "almonium_book_processor.processing.sentence_correspondence.embed_texts",
+        "almonium_studio.processing.sentence_correspondence.embed_texts",
         return_value=[[1, 0]] * 3 + [[0, 1]] * 3,
     ):
         result = correspond(p, s)
@@ -242,9 +242,9 @@ def test_model_selection_is_versioned_and_invalid_model_rejected(pair):  # noqa:
 
 
 def test_clause_spans_invert_and_edits_invalidate(pair):  # noqa: F811
-    from almonium_book_processor.catalog.models import EditionArtifact
-    from almonium_book_processor.catalog.offline_sentence_alignment import processor_version
-    from almonium_book_processor.catalog.parallel_content import pair_hash
+    from almonium_studio.catalog.models import EditionArtifact
+    from almonium_studio.catalog.offline_sentence_alignment import processor_version
+    from almonium_studio.catalog.parallel_content import pair_hash
 
     p, s = pair
     a, b = p.blocks.get(), s.blocks.get()
@@ -270,7 +270,7 @@ def test_clause_spans_invert_and_edits_invalidate(pair):  # noqa: F811
 
 
 def test_newer_reverse_model_result_wins_over_older_direct(pair):  # noqa: F811
-    from almonium_book_processor.catalog.parallel_content import aligned_data, pair_hash
+    from almonium_studio.catalog.parallel_content import aligned_data, pair_hash
 
     p, s = (e.blocks.get() for e in pair)
     artifacts = {
@@ -291,7 +291,7 @@ def test_a_weak_clause_merges_with_its_neighbour_and_the_rest_stay_apart():
     for block in [p, s]:
         block.sentences = [{"start": 0, "end": len(block.text)}]
     with patch(
-        "almonium_book_processor.processing.sentence_correspondence.embed_texts",
+        "almonium_studio.processing.sentence_correspondence.embed_texts",
         return_value=[
             [1, 0, 0, 0],
             [0, 1, 0, 0],
@@ -310,7 +310,7 @@ def test_a_weak_clause_merges_with_its_neighbour_and_the_rest_stay_apart():
 
 
 def test_comma_clauses_keep_list_items_whole_and_a_german_verb_with_its_clause():
-    from almonium_book_processor.processing.sentence_correspondence import clause_spans
+    from almonium_studio.processing.sentence_correspondence import clause_spans
 
     def chunks(text):
         block = SimpleNamespace(text=text, sentences=[{"start": 0, "end": len(text)}])
@@ -336,7 +336,7 @@ def test_a_crossing_clause_order_is_not_split():
     for block in [p, s]:
         block.sentences = [{"start": 0, "end": len(block.text)}]
     with patch(
-        "almonium_book_processor.processing.sentence_correspondence.embed_texts",
+        "almonium_studio.processing.sentence_correspondence.embed_texts",
         return_value=[[1, 0.2], [0.2, 1], [0.25, 1], [1, 0.25]],
     ):
         result = correspond(p, s)
@@ -349,7 +349,7 @@ def test_paragraph_view_tints_each_group_alike_on_both_sides(client, pair):  # n
 
     p, s = pair
     with patch(
-        "almonium_book_processor.processing.sentence_correspondence.embed_texts",
+        "almonium_studio.processing.sentence_correspondence.embed_texts",
         side_effect=hello,
     ):
         run_alignment(queue_alignment(p.id, s.id).id)
@@ -387,7 +387,7 @@ def test_chunks_find_partners_across_a_sentence_boundary_the_languages_draw_apar
         "nueve diez once doce.": [0, 0, 1],
     }
     with patch(
-        "almonium_book_processor.processing.sentence_correspondence.embed_texts",
+        "almonium_studio.processing.sentence_correspondence.embed_texts",
         side_effect=lambda texts, **_: [vectors[t.strip()] for t in texts],
     ):
         result = correspond(p, s)
@@ -399,7 +399,7 @@ def test_chunks_find_partners_across_a_sentence_boundary_the_languages_draw_apar
 
 
 def test_a_run_embeds_its_paragraphs_ahead_in_one_call_and_records_how(pair):  # noqa: F811
-    from almonium_book_processor.catalog.models import ContentBlock
+    from almonium_studio.catalog.models import ContentBlock
 
     p, s = pair
     for edition in (p, s):
@@ -415,7 +415,7 @@ def test_a_run_embeds_its_paragraphs_ahead_in_one_call_and_records_how(pair):  #
                 sentences=[{"start": 0, "end": 6}, {"start": 7, "end": 13}],
             )
     with patch(
-        "almonium_book_processor.processing.sentence_correspondence.embed_texts",
+        "almonium_studio.processing.sentence_correspondence.embed_texts",
         side_effect=hello,
     ) as encode:
         run = queue_alignment(p.id, s.id)
@@ -431,7 +431,7 @@ def test_a_run_embeds_its_paragraphs_ahead_in_one_call_and_records_how(pair):  #
 
 
 def test_a_second_companion_reuses_the_original_the_worker_already_embedded(pair):  # noqa: F811
-    from almonium_book_processor.catalog.models import Chapter, ContentBlock, Edition
+    from almonium_studio.catalog.models import Chapter, ContentBlock, Edition
 
     p, s = pair
     other = Edition.objects.create(
@@ -453,7 +453,7 @@ def test_a_second_companion_reuses_the_original_the_worker_already_embedded(pair
         sentences=[{"start": 0, "end": 6}, {"start": 7, "end": 13}],
     )
     with patch(
-        "almonium_book_processor.processing.sentence_correspondence.embed_texts",
+        "almonium_studio.processing.sentence_correspondence.embed_texts",
         side_effect=lambda texts, **_: [HELLO.get(t.strip(), [1, 0]) for t in texts],
     ) as encode:
         run_alignment(queue_alignment(p.id, s.id).id)
@@ -465,8 +465,8 @@ def _refine_as_it_was(primary, secondary, p_texts, s_texts):
     """The v9 merge loop, which compared every pairing in the region: the reference."""
     import numpy as np
 
-    from almonium_book_processor.processing.nlp import align_embeddings
-    from almonium_book_processor.processing.sentence_correspondence import (
+    from almonium_studio.processing.nlp import align_embeddings
+    from almonium_studio.processing.sentence_correspondence import (
         CHUNK_MINIMUM_MARGIN,
         CHUNK_MINIMUM_SIMILARITY,
     )
@@ -538,7 +538,7 @@ def _refine_as_it_was(primary, secondary, p_texts, s_texts):
 def test_within_a_sentence_the_window_merges_exactly_as_the_full_recount_did():
     import numpy as np
 
-    from almonium_book_processor.processing.sentence_correspondence import _refine
+    from almonium_studio.processing.sentence_correspondence import _refine
 
     rng = np.random.default_rng(7)
     for _ in range(40):
@@ -561,7 +561,7 @@ def test_a_page_long_paragraph_refines_in_seconds():
 
     import numpy as np
 
-    from almonium_book_processor.processing.sentence_correspondence import _refine
+    from almonium_studio.processing.sentence_correspondence import _refine
 
     rng = np.random.default_rng(1)
     meaning = rng.normal(size=(250, 64))
@@ -575,7 +575,7 @@ def test_a_page_long_paragraph_refines_in_seconds():
 def test_the_precomputed_window_table_aligns_exactly_as_the_cell_by_cell_cosines(monkeypatch):
     import numpy as np
 
-    from almonium_book_processor.processing import nlp
+    from almonium_studio.processing import nlp
 
     rng = np.random.default_rng(11)
     cases = []
@@ -617,7 +617,7 @@ def test_the_precomputed_window_table_aligns_exactly_as_the_cell_by_cell_cosines
 def test_a_long_region_is_not_merged_away_by_a_phrase_repeated_far_off():
     import numpy as np
 
-    from almonium_book_processor.processing.sentence_correspondence import _refine
+    from almonium_studio.processing.sentence_correspondence import _refine
 
     # Twenty clauses, each matching its own partner; clause 15 repeats clause 0 word for
     # word ("sagte K."). Against the whole region clause 0 has a perfect rival and would
@@ -633,7 +633,7 @@ def test_a_long_region_is_not_merged_away_by_a_phrase_repeated_far_off():
 
 
 def test_a_paragraph_of_a_hundred_sentences_is_aligned_sentence_by_sentence():
-    from almonium_book_processor.processing.sentence_correspondence import correspond
+    from almonium_studio.processing.sentence_correspondence import correspond
 
     def block(word, count):
         text = " ".join(f"{word} {i}." for i in range(count))
@@ -656,7 +656,7 @@ def test_a_paragraph_of_a_hundred_sentences_is_aligned_sentence_by_sentence():
         return vectors
 
     with patch(
-        "almonium_book_processor.processing.sentence_correspondence.embed_texts",
+        "almonium_studio.processing.sentence_correspondence.embed_texts",
         side_effect=embed,
     ):
         result = correspond(p, s)
@@ -668,7 +668,7 @@ def test_a_paragraph_of_a_hundred_sentences_is_aligned_sentence_by_sentence():
 def test_a_text_read_from_the_worker_cache_outlives_ones_never_read_again(settings):
     settings.NLP_EMBEDDING_CACHE_TEXTS = 3
     with patch(
-        "almonium_book_processor.processing.sentence_correspondence.embed_texts",
+        "almonium_studio.processing.sentence_correspondence.embed_texts",
         side_effect=lambda texts, **_: [[1.0, float(i)] for i, _ in enumerate(texts)],
     ):
         sentence_correspondence.prefetch(["original", "first companion", "spare"])
@@ -683,7 +683,7 @@ def test_long_texts_pool_their_pieces_as_the_text_by_text_loop_did(monkeypatch):
 
     import numpy as np
 
-    from almonium_book_processor.processing import nlp
+    from almonium_studio.processing import nlp
 
     class Tokenizer:
         def __call__(self, text, **kwargs):
@@ -740,7 +740,7 @@ def test_long_texts_pool_their_pieces_as_the_text_by_text_loop_did(monkeypatch):
 
 def _more_pairs(p, s, texts):
     """Paragraph pairs c11.p2... beside the fixture's c11.p1, each two sentences a side."""
-    from almonium_book_processor.catalog.models import ContentBlock
+    from almonium_studio.catalog.models import ContentBlock
 
     for number, (left, right) in enumerate(texts, start=2):
         group = uuid.uuid5(uuid.NAMESPACE_URL, f"look-ahead-{number}")
@@ -762,7 +762,7 @@ def _more_pairs(p, s, texts):
 def test_the_next_window_is_fetched_while_this_one_is_matched(pair, settings):  # noqa: F811
     import threading
 
-    from almonium_book_processor.catalog import offline_sentence_alignment
+    from almonium_studio.catalog import offline_sentence_alignment
 
     p, s = pair
     _more_pairs(
@@ -792,7 +792,7 @@ def test_the_next_window_is_fetched_while_this_one_is_matched(pair, settings):  
 
     with (
         patch(
-            "almonium_book_processor.processing.sentence_correspondence.embed_texts",
+            "almonium_studio.processing.sentence_correspondence.embed_texts",
             side_effect=embed,
         ),
         patch.object(offline_sentence_alignment, "correspond", side_effect=correspond),
@@ -807,8 +807,8 @@ def test_the_next_window_is_fetched_while_this_one_is_matched(pair, settings):  
 
 
 def test_the_look_ahead_thread_may_send_what_the_run_marked_public_and_nothing_else():
-    from almonium_book_processor.catalog.offline_sentence_alignment import _LookAhead
-    from almonium_book_processor.processing import remote_embeddings
+    from almonium_studio.catalog.offline_sentence_alignment import _LookAhead
+    from almonium_studio.processing import remote_embeddings
 
     seen = []
     ahead = _LookAhead()

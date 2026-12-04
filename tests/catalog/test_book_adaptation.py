@@ -5,8 +5,8 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
-from almonium_book_processor.catalog.book_adaptation import book_plan, queue_book, run_book
-from almonium_book_processor.catalog.models import AIRun, Chapter, ContentBlock, Edition, Work
+from almonium_studio.catalog.book_adaptation import book_plan, queue_book, run_book
+from almonium_studio.catalog.models import AIRun, Chapter, ContentBlock, Edition, Work
 
 pytestmark = pytest.mark.django_db
 
@@ -15,9 +15,9 @@ pytestmark = pytest.mark.django_db
 def source(settings, monkeypatch):
     settings.OPENAI_API_KEY = "fake"
     settings.OPENAI_TRANSLATION_QUALITY_MODEL = "test-model"
-    monkeypatch.setattr("almonium_book_processor.catalog.tasks.adapt_book.delay", lambda _: None)
+    monkeypatch.setattr("almonium_studio.catalog.tasks.adapt_book.delay", lambda _: None)
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.enrich_adapted_book.delay", lambda _: None
+        "almonium_studio.catalog.tasks.enrich_adapted_book.delay", lambda _: None
     )
     work = Work.objects.create(slug="book-adapt", title="Novel", author="Author")
     edition = Edition.objects.create(
@@ -144,7 +144,7 @@ def test_failure_never_creates_partial_book_and_retry_reuses_completed_chunks(so
 
 
 def test_windowing_preserves_all_blocks_and_empty_chapters(source, monkeypatch):
-    monkeypatch.setattr("almonium_book_processor.catalog.book_adaptation.MAX_CHARS", 25)
+    monkeypatch.setattr("almonium_studio.catalog.book_adaptation.MAX_CHARS", 25)
     chapter = source.chapters.first()
     ContentBlock.objects.create(
         edition=source,
@@ -223,7 +223,7 @@ def test_staff_route_and_failed_retry_do_not_call_translation(client, source, mo
         pytest.fail("Adaptation must not retry as translation")
 
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.views.translate_edition_inline.delay", unexpected
+        "almonium_studio.catalog.views.translate_edition_inline.delay", unexpected
     )
     response = client.post(reverse("catalog:retry-edition", args=[target.id]))
     assert response.status_code == 302
@@ -248,7 +248,7 @@ def test_adaptation_panel_is_collapsible_and_absent_from_the_generated_edition(c
 
 
 def test_b1_and_b2_are_siblings_with_distinct_generation_identities(source):
-    from almonium_book_processor.catalog.adaptation_quality import adaptation_target
+    from almonium_studio.catalog.adaptation_quality import adaptation_target
 
     b1 = queue_book(source.id, target_level="B1")
     b2 = queue_book(source.id, target_level="B2")

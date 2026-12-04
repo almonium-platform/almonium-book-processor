@@ -4,12 +4,12 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
-from almonium_book_processor.catalog.activity import (
+from almonium_studio.catalog.activity import (
     catalogue_activity,
     removed_activity,
     work_activity,
 )
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog.models import (
     AIRun,
     Edition,
     EditionTombstone,

@@ -1,6 +1,6 @@
 import pytest
 
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog.models import (
     Chapter,
     ContentBlock,
     Edition,
@@ -8,8 +8,8 @@ from almonium_book_processor.catalog.models import (
     PipelineRun,
     Work,
 )
-from almonium_book_processor.catalog.public_vocabulary import lexical_input_hash
-from almonium_book_processor.processing.lexical import (
+from almonium_studio.catalog.public_vocabulary import lexical_input_hash
+from almonium_studio.processing.lexical import (
     LEXICAL_PROCESSOR_VERSION,
     LEXICAL_SCHEMA_VERSION,
 )
@@ -86,7 +86,7 @@ def test_public_vocabulary_is_attested_chapter_local_and_reader_safe(
     def forbidden(*args, **kwargs):
         raise AssertionError("HTTP must not run NLP")
 
-    monkeypatch.setattr("almonium_book_processor.processing.lexical._lexical_pipeline", forbidden)
+    monkeypatch.setattr("almonium_studio.processing.lexical._lexical_pipeline", forbidden)
     response = client.get(URL)
     assert response.status_code == 200
     data = response.json()

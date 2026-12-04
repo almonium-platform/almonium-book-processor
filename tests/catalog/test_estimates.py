@@ -3,9 +3,9 @@ from decimal import Decimal
 
 import pytest
 
-from almonium_book_processor.catalog import estimates
-from almonium_book_processor.catalog.chapter_analysis import analysis_spec, snapshot
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog import estimates
+from almonium_studio.catalog.chapter_analysis import analysis_spec, snapshot
+from almonium_studio.catalog.models import (
     AIRun,
     Chapter,
     ContentBlock,

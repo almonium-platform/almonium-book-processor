@@ -1,6 +1,6 @@
 import pytest
 
-from almonium_book_processor.ai.cli_calls import (
+from almonium_studio.ai.cli_calls import (
     ALLOWANCE_USED_UP,
     AllowanceUsedUp,
     CallFailed,
@@ -78,7 +78,7 @@ def test_a_network_that_stays_down_through_the_retry_is_an_outage_not_a_broken_c
     """On the evening of 25 October 2026 the laptop lost its network and every book burned its
     starts on "can't reach the API server"; the pipeline now holds and waits for a provider."""
 
-    from almonium_book_processor.ai.cli_calls import NETWORK_DOWN, NetworkDown
+    from almonium_studio.ai.cli_calls import NETWORK_DOWN, NetworkDown
 
     calls = []
 

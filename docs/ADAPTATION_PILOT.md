@@ -283,7 +283,7 @@ a pilot receives the requested band.
 Explicit paid worker operation for an already completed standalone pilot:
 
 ```python
-from almonium_book_processor.catalog.pilot_difficulty import assess_pilot
+from almonium_studio.catalog.pilot_difficulty import assess_pilot
 assessment = assess_pilot(pilot_id)
 ```
 
@@ -566,7 +566,7 @@ Reproduce from the latest successful chapter-analysis run for each edition:
 
 ```python
 from collections import Counter
-from almonium_book_processor.catalog.models import Edition, AIRun
+from almonium_studio.catalog.models import Edition, AIRun
 for slug in ("shelley-frankenstein-en-orig", "shelley-frankenstein-en-orig-b2"):
     edition = Edition.objects.get(slug=slug)
     run = edition.pipeline_runs.filter(

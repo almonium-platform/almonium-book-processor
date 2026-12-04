@@ -1,4 +1,4 @@
-# Almonium Book Processor backlog
+# Almonium Studio backlog
 
 **Last reviewed:** 2026-09-18. The [docs index](README.md) says what each
 document is for; this file says what is open. Dated paragraphs that used to

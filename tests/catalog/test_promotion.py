@@ -14,9 +14,9 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from almonium_book_processor.catalog import promotion
-from almonium_book_processor.catalog.glosses import add_manual, public_notes, review
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog import promotion
+from almonium_studio.catalog.glosses import add_manual, public_notes, review
+from almonium_studio.catalog.models import (
     AlignmentGroupReview,
     BlockAlignment,
     Chapter,
@@ -32,7 +32,7 @@ from almonium_book_processor.catalog.models import (
     TextQualityFinding,
     Work,
 )
-from almonium_book_processor.catalog.promotion import (
+from almonium_studio.catalog.promotion import (
     BUNDLE_SCHEMA_VERSION,
     MANIFEST_NAME,
     PromotionError,
@@ -45,8 +45,8 @@ from almonium_book_processor.catalog.promotion import (
     promotion_blocker,
     promotion_chain,
 )
-from almonium_book_processor.catalog.promotion_client import TOKEN_HEADER
-from almonium_book_processor.catalog.tasks import promote_edition
+from almonium_studio.catalog.promotion_client import TOKEN_HEADER
+from almonium_studio.catalog.tasks import promote_edition
 
 ACCEPTED = "accepted-secret-of-this-environment"
 AUTH = {"HTTP_" + TOKEN_HEADER.upper().replace("-", "_"): ACCEPTED}
@@ -57,14 +57,14 @@ pytestmark = pytest.mark.django_db
 @pytest.fixture(autouse=True)
 def media_root(settings, tmp_path, monkeypatch):
     settings.MEDIA_ROOT = tmp_path / "media"
-    monkeypatch.setenv("ALMONIUM_BOOKS_PROMOTION_TOKEN", ACCEPTED)
-    monkeypatch.delenv("ALMONIUM_BOOKS_PROMOTION_TARGETS", raising=False)
+    monkeypatch.setenv("ALMONIUM_STUDIO_PROMOTION_TOKEN", ACCEPTED)
+    monkeypatch.delenv("ALMONIUM_STUDIO_PROMOTION_TARGETS", raising=False)
 
 
 @pytest.fixture
 def staging_target(monkeypatch) -> PromotionTarget:
-    monkeypatch.setenv("ALMONIUM_BOOKS_PROMOTION_TARGETS", "staging=https://staging.example.test/")
-    monkeypatch.setenv("ALMONIUM_BOOKS_PROMOTION_TOKEN_STAGING", "secret")
+    monkeypatch.setenv("ALMONIUM_STUDIO_PROMOTION_TARGETS", "staging=https://staging.example.test/")
+    monkeypatch.setenv("ALMONIUM_STUDIO_PROMOTION_TOKEN_STAGING", "secret")
     return PromotionTarget(name="staging", base_url="https://staging.example.test", token="secret")
 
 
@@ -572,7 +572,7 @@ def test_the_endpoints_take_the_deployed_promotion_token_only(monkeypatch):
     assert response.status_code == 200
     assert response.json()["bundle_schema_version"] == BUNDLE_SCHEMA_VERSION
 
-    monkeypatch.setenv("ALMONIUM_BOOKS_PROMOTION_TOKEN", "")
+    monkeypatch.setenv("ALMONIUM_STUDIO_PROMOTION_TOKEN", "")
     assert client.get(reverse("promotion-capabilities"), **AUTH).status_code == 403, (
         "an environment deployed without a token accepts nobody"
     )
@@ -649,15 +649,15 @@ def test_the_page_offers_promotion_and_the_form_queues_a_run(monkeypatch):
     assert page.status_code == 200
     assert b"No promotion targets are configured" in page.content
 
-    monkeypatch.setenv("ALMONIUM_BOOKS_PROMOTION_TARGETS", "staging=https://staging.example.test")
-    monkeypatch.setenv("ALMONIUM_BOOKS_PROMOTION_TOKEN_STAGING", "secret")
+    monkeypatch.setenv("ALMONIUM_STUDIO_PROMOTION_TARGETS", "staging=https://staging.example.test")
+    monkeypatch.setenv("ALMONIUM_STUDIO_PROMOTION_TOKEN_STAGING", "secret")
     page = client.get(reverse("catalog:edition-detail", args=[edition.id]))
     assert b"staging \xc2\xb7 https://staging.example.test" in page.content
     assert b"Never promoted" in page.content
 
     queued: list[tuple] = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.views.promote_edition.delay",
+        "almonium_studio.catalog.views.promote_edition.delay",
         lambda run_id, publish: queued.append((run_id, publish)),
     )
     response = client.post(
@@ -713,7 +713,7 @@ def test_the_form_refuses_a_blocked_edition_and_an_unknown_target(monkeypatch, s
     client = Client()
     client.force_login(staff)
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.views.promote_edition.delay",
+        "almonium_studio.catalog.views.promote_edition.delay",
         lambda *args, **kwargs: pytest.fail("nothing should be queued"),
     )
 
@@ -759,7 +759,7 @@ def fake_client(monkeypatch):
     FakeClient.remote = {}
     FakeClient.pushed = []
     FakeClient.fail_push = ""
-    monkeypatch.setattr("almonium_book_processor.catalog.tasks.PromotionClient", FakeClient)
+    monkeypatch.setattr("almonium_studio.catalog.tasks.PromotionClient", FakeClient)
     return FakeClient
 
 
@@ -820,7 +820,7 @@ def test_the_task_records_what_the_target_answered_when_it_refuses(fake_client, 
 def test_the_client_names_the_target_and_the_reason_when_the_wire_fails(monkeypatch):
     from urllib.error import HTTPError, URLError
 
-    from almonium_book_processor.catalog import promotion_client
+    from almonium_studio.catalog import promotion_client
 
     target = PromotionTarget(name="staging", base_url="https://staging.example.test/", token="t")
     client = promotion_client.PromotionClient(target)
@@ -856,7 +856,7 @@ def test_the_client_names_the_target_and_the_reason_when_the_wire_fails(monkeypa
 
 
 def test_the_client_posts_the_bundle_as_multipart_with_the_publish_flag(monkeypatch):
-    from almonium_book_processor.catalog import promotion_client
+    from almonium_studio.catalog import promotion_client
 
     target = PromotionTarget(name="staging", base_url="https://staging.example.test", token="t")
     seen = {}
@@ -908,13 +908,13 @@ def test_a_task_for_a_target_this_environment_no_longer_knows_fails_plainly(fake
 
 
 def test_targets_come_from_the_environment_and_need_their_token(monkeypatch):
-    from almonium_book_processor.catalog.promotion import promotion_target, promotion_targets
+    from almonium_studio.catalog.promotion import promotion_target, promotion_targets
 
     monkeypatch.setenv(
-        "ALMONIUM_BOOKS_PROMOTION_TARGETS",
+        "ALMONIUM_STUDIO_PROMOTION_TARGETS",
         " staging = https://staging.example.test/ , prod=https://books.example.test, broken",
     )
-    monkeypatch.setenv("ALMONIUM_BOOKS_PROMOTION_TOKEN_STAGING", "s")
+    monkeypatch.setenv("ALMONIUM_STUDIO_PROMOTION_TOKEN_STAGING", "s")
 
     assert promotion_targets() == [
         PromotionTarget(name="staging", base_url="https://staging.example.test", token="s")
@@ -1007,7 +1007,7 @@ def test_the_export_listing_offers_what_may_leave_and_names_each_source():
 def live_arrival(slug: str) -> Edition:
     """A book a reader opened as it arrived: published, fetched live, no level yet."""
 
-    from almonium_book_processor.catalog.models import SourceDownload
+    from almonium_studio.catalog.models import SourceDownload
 
     edition = build_edition(slug=slug, status=Edition.Status.PUBLISHED)
     Edition.objects.filter(pk=edition.pk).update(cefr_level=None)
@@ -1047,7 +1047,7 @@ def test_the_listing_marks_a_book_a_reader_opened_that_nobody_has_rated():
 
 
 def test_a_landed_level_republishes_a_book_already_on_the_shelf(monkeypatch):
-    from almonium_book_processor.catalog import tasks
+    from almonium_studio.catalog import tasks
 
     edition = live_arrival("opened-en")
     untouched = build_edition(slug="settled-en", status=Edition.Status.PUBLISHED)
@@ -1099,7 +1099,7 @@ def test_the_export_endpoint_serves_a_bundle_that_lands_or_says_why_not():
 def test_the_client_lists_and_pulls_exports_and_relays_a_refusal(monkeypatch):
     from urllib.error import HTTPError
 
-    from almonium_book_processor.catalog import promotion_client
+    from almonium_studio.catalog import promotion_client
 
     target = PromotionTarget(name="staging", base_url="https://staging.example.test", token="t")
     seen: list[dict] = []
@@ -1183,7 +1183,7 @@ def fake_puller(monkeypatch, staging_target):
     FakePuller.listing_overrides = {}
     FakePuller.pulled = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.management.commands.pull_edition_bundle.PromotionClient",
+        "almonium_studio.catalog.management.commands.pull_edition_bundle.PromotionClient",
         FakePuller,
     )
     return FakePuller

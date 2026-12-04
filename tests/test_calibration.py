@@ -8,9 +8,9 @@ import pytest
 from django.core.management import call_command
 from pydantic import ValidationError
 
-from almonium_book_processor.ai.chapter_analysis import ChapterAnalysis
-from almonium_book_processor.catalog.chapter_analysis import _verify_citations
-from almonium_book_processor.processing.calibration import (
+from almonium_studio.ai.chapter_analysis import ChapterAnalysis
+from almonium_studio.catalog.chapter_analysis import _verify_citations
+from almonium_studio.processing.calibration import (
     FixtureSet,
     Prediction,
     PredictionSet,

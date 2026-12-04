@@ -3,7 +3,7 @@ from datetime import timedelta
 
 from django.utils import timezone
 
-from almonium_book_processor.catalog import backups
+from almonium_studio.catalog import backups
 
 
 def _write(tmp_path, data):

@@ -8,11 +8,11 @@ from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.urls import reverse
 
-from almonium_book_processor.ai.cli_calls import AllowanceUsedUp
-from almonium_book_processor.catalog import sentence_adjudication as adjudication
-from almonium_book_processor.catalog import sentence_bridge
-from almonium_book_processor.catalog.models import AIRun, AlignmentJudgment, EditionArtifact
-from almonium_book_processor.catalog.parallel_content import inherited_payload, pair_hash
+from almonium_studio.ai.cli_calls import AllowanceUsedUp
+from almonium_studio.catalog import sentence_adjudication as adjudication
+from almonium_studio.catalog import sentence_bridge
+from almonium_studio.catalog.models import AIRun, AlignmentJudgment, EditionArtifact
+from almonium_studio.catalog.parallel_content import inherited_payload, pair_hash
 from tests.catalog.test_sentence_adjudication import Fake
 from tests.catalog.test_sentence_bridge import align, tree  # noqa: F401
 
@@ -159,7 +159,7 @@ def test_the_restore_follows_the_adjudication_of_the_edition_s_own_alignment(dou
 def test_the_task_reads_the_pair_and_waits_out_a_refused_plan(doubted, monkeypatch):
     from celery.exceptions import Retry
 
-    from almonium_book_processor.catalog import tasks
+    from almonium_studio.catalog import tasks
 
     _original, adapted, french, _runs = doubted
     monkeypatch.setattr(adjudication, "TASK_WORKERS", 1)
@@ -181,7 +181,7 @@ def test_the_task_reads_the_pair_and_waits_out_a_refused_plan(doubted, monkeypat
 def test_the_alignment_page_prices_the_reading_and_queues_it_where_a_plan_is(
     client, doubted, settings, monkeypatch
 ):
-    from almonium_book_processor.catalog import tasks
+    from almonium_studio.catalog import tasks
 
     original, adapted, french, _runs = doubted
     queued = []

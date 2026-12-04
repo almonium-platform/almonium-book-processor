@@ -91,10 +91,10 @@ if ! docker compose ps --status running --services | grep -qx postgres; then
   exit 1
 fi
 
-dump="$cache/dump/almonium_books.dump"
+dump="$cache/dump/almonium_studio.dump"
 # a fresh file, renamed into place only once pg_dump succeeded: a failed dump never replaces
 # the last good one, and restic never reads half a file
-docker compose exec -T postgres pg_dump -U almonium_books -d almonium_books -Fc -Z0 > "$dump.part"
+docker compose exec -T postgres pg_dump -U almonium_studio -d almonium_studio -Fc -Z0 > "$dump.part"
 mv "$dump.part" "$dump"
 
 restic cat config >/dev/null 2>&1 || restic init

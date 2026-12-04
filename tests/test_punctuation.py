@@ -2,8 +2,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from almonium_book_processor.processing.punctuation import fold_punctuation, is_punctuation_only
-from almonium_book_processor.processing.sentence_correspondence import sentence_texts
+from almonium_studio.processing.punctuation import fold_punctuation, is_punctuation_only
+from almonium_studio.processing.sentence_correspondence import sentence_texts
 
 
 def spans_of(text: str, pieces: list[str]) -> list[dict]:

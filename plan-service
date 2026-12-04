@@ -45,7 +45,7 @@ case "${1:-}" in
     } > "$config/almonium/plan-worker-$name.env"
     cat > "$file" <<UNIT
 [Unit]
-Description=Almonium book processor: worker %i for the jobs that run on the owner's plans
+Description=Almonium studio: worker %i for the jobs that run on the owner's plans
 
 [Service]
 WorkingDirectory=$repo
@@ -65,7 +65,7 @@ UNIT
     # every quarter of an hour the host records each account's meter for the pages
     cat > "$config/systemd/user/almonium-plan-meter.service" <<UNIT
 [Unit]
-Description=Almonium book processor: record the plan accounts' meters
+Description=Almonium studio: record the plan accounts' meters
 
 [Service]
 Type=oneshot
@@ -75,7 +75,7 @@ ExecStart=$repo/plan-manage plan_meter --record
 UNIT
     cat > "$config/systemd/user/almonium-plan-meter.timer" <<UNIT
 [Unit]
-Description=Almonium book processor: record the plan accounts' meters every 15 minutes
+Description=Almonium studio: record the plan accounts' meters every 15 minutes
 
 [Timer]
 OnBootSec=2min
@@ -88,7 +88,7 @@ UNIT
     # wanted one if the plans have room (FACTORY_ENABLED in .env, then Start on the dashboard)
     cat > "$config/systemd/user/almonium-factory.service" <<UNIT
 [Unit]
-Description=Almonium book processor: one pass of the factory
+Description=Almonium studio: one pass of the factory
 After=almonium-plan-meter.service
 
 [Service]
@@ -101,7 +101,7 @@ UNIT
     # dashboard shows the newest report
     cat > "$config/systemd/user/almonium-spend-guard.service" <<UNIT
 [Unit]
-Description=Almonium book processor: read the ledger for money paid twice
+Description=Almonium studio: read the ledger for money paid twice
 
 [Service]
 Type=oneshot
@@ -111,7 +111,7 @@ ExecStart=$repo/plan-manage spend_guard --record
 UNIT
     cat > "$config/systemd/user/almonium-spend-guard.timer" <<UNIT
 [Unit]
-Description=Almonium book processor: run the spend guard every morning
+Description=Almonium studio: run the spend guard every morning
 
 [Timer]
 OnCalendar=*-*-* 06:30:00
@@ -122,7 +122,7 @@ WantedBy=timers.target
 UNIT
     cat > "$config/systemd/user/almonium-factory.timer" <<UNIT
 [Unit]
-Description=Almonium book processor: run the factory every 15 minutes
+Description=Almonium studio: run the factory every 15 minutes
 
 [Timer]
 OnBootSec=4min
@@ -198,7 +198,7 @@ UNIT
     # Run in Compose so the pass sees the same source files as the web and worker.
     cat > "$config/systemd/user/almonium-sync.service" <<UNIT
 [Unit]
-Description=Almonium book processor: one sync pass with the other environments
+Description=Almonium studio: one sync pass with the other environments
 
 [Service]
 Type=oneshot
@@ -208,7 +208,7 @@ ExecStart=$(command -v docker) compose run --rm --no-deps -T web python manage.p
 UNIT
     cat > "$config/systemd/user/almonium-sync.timer" <<UNIT
 [Unit]
-Description=Almonium book processor: sync with the other environments every 15 minutes
+Description=Almonium studio: sync with the other environments every 15 minutes
 
 [Timer]
 OnBootSec=6min
@@ -227,7 +227,7 @@ UNIT
     # awake while the upload runs, since idle suspend cut overnight jobs off before
     cat > "$config/systemd/user/almonium-backup.service" <<UNIT
 [Unit]
-Description=Almonium book processor: back the books database and sources up to B2
+Description=Almonium studio: back the books database and sources up to B2
 
 [Service]
 Type=oneshot
@@ -238,7 +238,7 @@ Nice=10
 UNIT
     cat > "$config/systemd/user/almonium-backup.timer" <<UNIT
 [Unit]
-Description=Almonium book processor: daily backup to B2
+Description=Almonium studio: daily backup to B2
 
 [Timer]
 OnCalendar=*-*-* 13:00:00

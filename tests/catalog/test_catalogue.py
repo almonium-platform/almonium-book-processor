@@ -10,14 +10,14 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.utils import timezone
 
-from almonium_book_processor.catalog.catalogue import (
+from almonium_studio.catalog.catalogue import (
     catalogue_groups,
     catalogue_summary,
     import_rows,
     uploaded_label,
     word_count_label,
 )
-from almonium_book_processor.catalog.models import Edition, PipelineRun, QAWarning, Work
+from almonium_studio.catalog.models import Edition, PipelineRun, QAWarning, Work
 
 pytestmark = pytest.mark.django_db
 
@@ -217,8 +217,8 @@ def _promote(edition, target, status=PipelineRun.Status.SUCCEEDED, error=""):
 
 
 def test_every_approved_row_carries_one_token_per_promotion_target(client, staff, monkeypatch):
-    monkeypatch.setenv("ALMONIUM_BOOKS_PROMOTION_TARGETS", "staging=https://staging.example")
-    monkeypatch.setenv("ALMONIUM_BOOKS_PROMOTION_TOKEN_STAGING", "secret")
+    monkeypatch.setenv("ALMONIUM_STUDIO_PROMOTION_TARGETS", "staging=https://staging.example")
+    monkeypatch.setenv("ALMONIUM_STUDIO_PROMOTION_TOKEN_STAGING", "secret")
     work = _work("frankenstein", "Frankenstein", "Mary Shelley")
     current = _edition(work, "en", cefr_level="C1")
     _promote(current, "staging")
@@ -230,7 +230,7 @@ def test_every_approved_row_carries_one_token_per_promotion_target(client, staff
         parallel_role=Edition.ParallelRole.PARALLEL,
     )
     _promote(behind, "staging")
-    from almonium_book_processor.catalog.models import EditionArtifact
+    from almonium_studio.catalog.models import EditionArtifact
 
     EditionArtifact.objects.create(
         edition=behind, kind="lexical_profile", input_hash="x", processor_version="v"

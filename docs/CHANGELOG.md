@@ -6,11 +6,14 @@ keeps only what is open. Cross-repository work names its repository.
 
 ## 2026-12-04
 
-- The service is Almonium Studio: `studio.almonium.com` and the repository
-  `almonium-studio` (before: `books.almonium.com`, which still answers, and
-  `almonium-book-processor`). It makes the books, answers the dictionary
-  writers' AI calls and runs them from its dashboard. The Python package, the
-  image and the names in infra keep the old name. Infra: `former_hostnames`.
+- The service is Almonium Studio, everywhere: the repository `almonium-studio`,
+  the package `almonium_studio`, the image, `studio.almonium.com`, the settings
+  `ALMONIUM_STUDIO_*`, the signing headers `X-Almonium-Studio-*`, and in infra
+  the role, the containers, the database and the vault keys. Before, each had
+  `books` or `book-processor` in its place; nothing answers under the old
+  names. It makes the books, answers the dictionary writers' AI calls and runs
+  them from its dashboard. Kept: the Modal app `almonium-books-embeddings` and
+  the backup repository `almonium-books-laptop`.
 - The Oracle server sums its written entries for production's Entries page
   (infra `almonium-lexicon-status.timer`, `LEXICON_STATUS_FILE`).
 
@@ -44,7 +47,7 @@ keeps only what is open. Cross-repository work names its repository.
 - A request from outside can be handed to the plan workers instead of
   starting the processor for it: `POST /api/v1/internal/ai-requests/` (the
   request `manage.py ask` takes, the publisher secret in
-  `X-Almonium-Books-Secret`) answers 202 with an id, and
+  `X-Almonium-Studio-Secret`) answers 202 with an id, and
   `GET /api/v1/internal/ai-requests/<id>/` says `queued` until a plan worker
   has answered it (`OutsideRequest`, migration 0063,
   `tasks.answer_outside_request` on the `plans` queue,
@@ -192,7 +195,7 @@ keeps only what is open. Cross-repository work names its repository.
 - A source ingest can say a reader is waiting (`"live": true` on
   `POST /api/v1/internal/source-ingests/`). Its fetch and the steps up to
   readable text run on a new `live` queue with a worker of its own (compose
-  `live`; `almonium_books_live_<env>_<slot>` in almonium-infra), and its word
+  `live`; `almonium_studio_live_<env>_<slot>` in almonium-infra), and its word
   lists and text checks follow on the ordinary queue, so one reader's book
   never waits for another's. A live fetch waits 20 seconds for the library's
   first byte and a minute for the file (`LIVE_READ_TIMEOUT_SECONDS`,

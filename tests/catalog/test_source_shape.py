@@ -1,4 +1,4 @@
-from almonium_book_processor.catalog.source_shape import judge, paragraph_shape, unreadable
+from almonium_studio.catalog.source_shape import judge, paragraph_shape, unreadable
 
 
 def metrics(**overrides):
@@ -79,7 +79,7 @@ def test_a_book_with_no_body_chapter_is_suspect():
 
 
 def test_a_shape_report_is_signed_to_almonium_and_never_fails_without_it(monkeypatch):
-    from almonium_book_processor.catalog import source_shape
+    from almonium_studio.catalog import source_shape
 
     monkeypatch.delenv("ALMONIUM_API_URL", raising=False)
     assert (
@@ -87,10 +87,10 @@ def test_a_shape_report_is_signed_to_almonium_and_never_fails_without_it(monkeyp
     )
 
     monkeypatch.setenv("ALMONIUM_API_URL", "https://api.example")
-    monkeypatch.setenv("ALMONIUM_BOOKS_PUBLISHER_SECRET", "secret")
+    monkeypatch.setenv("ALMONIUM_STUDIO_PUBLISHER_SECRET", "secret")
     posted = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.publication._signed_post",
+        "almonium_studio.catalog.publication._signed_post",
         lambda path, payload, failure: posted.append((path, payload)),
     )
     assert (

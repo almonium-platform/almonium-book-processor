@@ -2,13 +2,13 @@
 
 import pytest
 
-from almonium_book_processor.catalog.chapter_analysis import (
+from almonium_studio.catalog.chapter_analysis import (
     _json,
     _verify_citations,
     fitted_blocks,
     window_parts,
 )
-from almonium_book_processor.catalog.pilot_difficulty import windows_of
+from almonium_studio.catalog.pilot_difficulty import windows_of
 
 WINDOW = 600
 
@@ -57,12 +57,12 @@ def test_a_sentence_longer_than_a_window_is_refused():
 
 
 def test_a_citation_in_a_later_piece_points_into_the_whole_paragraph():
-    from almonium_book_processor.ai.chapter_analysis import ChapterAnalysis
+    from almonium_studio.ai.chapter_analysis import ChapterAnalysis
 
     block = _long_paragraph(60)
     piece = fitted_blocks([block], WINDOW)[-1]
     quote = piece["text"][:40]
-    from almonium_book_processor.ai.chapter_analysis import Evidence
+    from almonium_studio.ai.chapter_analysis import Evidence
 
     evidence = Evidence(
         block_id="c5.p4", quote=quote, dimension="syntax", explanation="Long clauses."

@@ -6,10 +6,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from almonium_book_processor.ai import antigravity_provider, gateway
-from almonium_book_processor.ai.antigravity_provider import AntigravityProvider, antigravity_meter
-from almonium_book_processor.ai.cli_calls import AllowanceUsedUp, CallFailed
-from almonium_book_processor.ai.seats import Seat, parse_seat
+from almonium_studio.ai import antigravity_provider, gateway
+from almonium_studio.ai.antigravity_provider import AntigravityProvider, antigravity_meter
+from almonium_studio.ai.cli_calls import AllowanceUsedUp, CallFailed
+from almonium_studio.ai.seats import Seat, parse_seat
 
 SCHEMA = {
     "type": "object",
@@ -32,10 +32,10 @@ def said(result: dict, stderr: str = ""):
 
 @pytest.fixture(autouse=True)
 def no_cap(monkeypatch):
-    from almonium_book_processor.catalog import budgets
+    from almonium_studio.catalog import budgets
 
     monkeypatch.setattr(budgets, "check", lambda provider: None)
-    monkeypatch.setattr("almonium_book_processor.ai.cli_calls._resting_until", {})
+    monkeypatch.setattr("almonium_studio.ai.cli_calls._resting_until", {})
 
 
 def provider(runner):

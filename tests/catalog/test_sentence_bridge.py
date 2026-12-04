@@ -8,8 +8,8 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
-from almonium_book_processor.catalog import sentence_bridge
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog import sentence_bridge
+from almonium_studio.catalog.models import (
     Chapter,
     ContentBlock,
     Edition,
@@ -17,20 +17,20 @@ from almonium_book_processor.catalog.models import (
     PipelineRun,
     Work,
 )
-from almonium_book_processor.catalog.offline_sentence_alignment import (
+from almonium_studio.catalog.offline_sentence_alignment import (
     queue_alignment,
     run_alignment,
 )
-from almonium_book_processor.catalog.parallel_content import (
+from almonium_studio.catalog.parallel_content import (
     common_origin,
     inherited_payload,
     pair_hash,
 )
-from almonium_book_processor.catalog.parallel_status import companion_rows, pair_status
-from almonium_book_processor.catalog.sentence_alignment_queue import pairs_for
-from almonium_book_processor.catalog.sentence_rows import chapter_rows
+from almonium_studio.catalog.parallel_status import companion_rows, pair_status
+from almonium_studio.catalog.sentence_alignment_queue import pairs_for
+from almonium_studio.catalog.sentence_rows import chapter_rows
 
-EMBED = "almonium_book_processor.processing.sentence_correspondence.embed_texts"
+EMBED = "almonium_studio.processing.sentence_correspondence.embed_texts"
 
 
 def block(count):
@@ -250,7 +250,7 @@ def test_a_long_book_is_read_in_several_queries_and_comes_out_the_same(tree, mon
     joined, direct = inherited_payload(adapted, french), inherited_payload(original, french)
     assert all(row["sentence_alignment"] for row in joined["blocks"] + direct["blocks"])
 
-    monkeypatch.setattr("almonium_book_processor.catalog.parallel_content._DIGESTS_PER_QUERY", 1)
+    monkeypatch.setattr("almonium_studio.catalog.parallel_content._DIGESTS_PER_QUERY", 1)
 
     assert inherited_payload(adapted, french) == joined
     assert inherited_payload(original, french) == direct

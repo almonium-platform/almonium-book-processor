@@ -8,8 +8,8 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
-from almonium_book_processor.catalog import lexicon_writers
-from almonium_book_processor.catalog.models import LexiconWriter
+from almonium_studio.catalog import lexicon_writers
+from almonium_studio.catalog.models import LexiconWriter
 
 
 @pytest.fixture(autouse=True)
@@ -216,7 +216,7 @@ def test_the_dashboard_has_the_writers_and_its_buttons_come_back_to_it(client, a
 
 
 def test_a_writer_stops_when_its_claude_account_is_paused_and_resumes_when_lifted(host):
-    from almonium_book_processor.catalog.models import PlanAccountPause
+    from almonium_studio.catalog.models import PlanAccountPause
 
     writer = _add(account=".claude")
     lexicon_writers.set_running(writer, True, by="editor")
@@ -242,7 +242,7 @@ def test_a_writer_stops_when_its_claude_account_is_paused_and_resumes_when_lifte
 
 
 def test_archiving_a_claude_account_hides_it_from_choices_and_stops_its_writer(host, settings):
-    from almonium_book_processor.catalog.models import PlanAccount
+    from almonium_studio.catalog.models import PlanAccount
 
     settings.CLAUDE_CONFIG_DIRS = ["/home/me/.claude", "/home/me/.claude-2"]
     writer = _add(account=".claude-2")
@@ -270,7 +270,7 @@ def test_archiving_a_claude_account_hides_it_from_choices_and_stops_its_writer(h
 
 
 def test_lexicon_publish_queues_ingests_and_publishes_on_the_host(client, host):
-    from almonium_book_processor.catalog.models import LexiconPublishRun
+    from almonium_studio.catalog.models import LexiconPublishRun
 
     user = get_user_model().objects.create_user("staff", password="x", is_staff=True)
     client.force_login(user)
@@ -326,14 +326,14 @@ def test_lexicon_publish_queues_ingests_and_publishes_on_the_host(client, host):
     assert "publish_entries.py" in script_calls[1][0][1]
     assert "--backend" in script_calls[1][0]
     assert "https://staging.api.almonium.com/v1" in script_calls[1][0]
-    assert script_calls[1][1].get("ALMONIUM_BOOKS_PUBLISHER_SECRET") == "super-secret"
+    assert script_calls[1][1].get("ALMONIUM_STUDIO_PUBLISHER_SECRET") == "super-secret"
 
     page = client.get(reverse("catalog:dashboard")).content.decode()
     assert "Publish to Staging" in page and "42 accepted" in page
 
 
 def test_lexicon_publish_syncs_cached_audio_clips_after_publishing(host):
-    from almonium_book_processor.catalog.models import LexiconPublishRun
+    from almonium_studio.catalog.models import LexiconPublishRun
 
     audio_dir = host / "almonium-be" / "scripts" / "lexicon_research" / "out" / "audio"
     audio_dir.mkdir(parents=True, exist_ok=True)
@@ -413,7 +413,7 @@ def test_a_writer_on_googles_plan_runs_the_seat_writer_for_the_dictionary(host):
 
 
 def test_a_writer_on_googles_plan_stops_while_that_plan_is_paused(host):
-    from almonium_book_processor.catalog.models import PlanAccountPause
+    from almonium_studio.catalog.models import PlanAccountPause
 
     writer = _add(
         account="antigravity-cli", language="it", word_list="healthy", model="gemini-4-carbon"
@@ -445,9 +445,9 @@ def test_a_host_without_this_code_is_told_what_the_page_wants_and_says_what_it_f
 
     from django.core.management import call_command
 
-    from almonium_book_processor.catalog.models import PlanAccountPause
+    from almonium_studio.catalog.models import PlanAccountPause
 
-    monkeypatch.setenv("ALMONIUM_BOOKS_PUBLISHER_SECRET", "s3cret")
+    monkeypatch.setenv("ALMONIUM_STUDIO_PUBLISHER_SECRET", "s3cret")
     settings.LEXICON_GATEWAY_URL = "https://books.test/api/v1"
     on = _add(language="en")
     off = _add(language="de")
@@ -481,7 +481,7 @@ def test_a_host_without_this_code_is_told_what_the_page_wants_and_says_what_it_f
 
 @pytest.mark.django_db
 def test_a_host_without_this_code_runs_the_publish_passes_and_says_how_each_went():
-    from almonium_book_processor.catalog.models import LexiconPublishRun
+    from almonium_studio.catalog.models import LexiconPublishRun
 
     asked = lexicon_writers.request_publish(target="staging", languages="en,de", by="owner")
     lexicon_writers.request_publish(target="local", by="owner")  # the laptop's own, not a host's

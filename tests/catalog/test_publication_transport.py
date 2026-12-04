@@ -9,13 +9,13 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from almonium_book_processor.catalog import publication
+from almonium_studio.catalog import publication
 
 
 @pytest.fixture(autouse=True)
 def configured_api(monkeypatch):
     monkeypatch.setenv("ALMONIUM_API_URL", "http://api.example.test:9998")
-    monkeypatch.setenv("ALMONIUM_BOOKS_PUBLISHER_SECRET", "test-shared-secret")
+    monkeypatch.setenv("ALMONIUM_STUDIO_PUBLISHER_SECRET", "test-shared-secret")
 
 
 def test_a_refused_connection_names_the_host_and_the_reason(monkeypatch):
@@ -126,7 +126,7 @@ class _Answer(io.BytesIO):
 
 
 def _source_edition():
-    from almonium_book_processor.catalog.models import Edition, Work
+    from almonium_studio.catalog.models import Edition, Work
 
     work = Work.objects.create(
         slug="dead-souls", title="Dead Souls", author="Nikolai Gogol", publication_year=1842
@@ -170,11 +170,11 @@ def test_the_rights_check_is_signed_like_a_publication_and_its_answer_read(monke
         "author": "Nikolai Gogol",
         "publicationYear": 1842,
     }
-    timestamp = request.get_header("X-almonium-books-timestamp")
+    timestamp = request.get_header("X-almonium-studio-timestamp")
     expected = hmac.new(
         b"test-shared-secret", f"{timestamp}.".encode() + request.data, hashlib.sha256
     ).hexdigest()
-    assert request.get_header("X-almonium-books-signature") == expected
+    assert request.get_header("X-almonium-studio-signature") == expected
     assert verdict == publication.RightsVerdict(
         status="FREE",
         explanation="Free in UA and DE since 1923.",
@@ -293,7 +293,7 @@ def test_a_failure_on_the_main_api_is_not_announced_to_the_mirrors(monkeypatch):
 def test_the_library_is_announced_originals_first(monkeypatch):
     from django.core.management import call_command
 
-    from almonium_book_processor.catalog.models import Edition
+    from almonium_studio.catalog.models import Edition
 
     original = _source_edition()
     translation = Edition.objects.create(

@@ -1,7 +1,7 @@
 # Sync between environments
 
-**One deployed library since 3 December 2026.** The owner removed the staging book processor:
-staging's backend reads books from production's (`https://books.almonium.com/api/v1`), so
+**One deployed library since 3 December 2026.** The owner removed the staging studio:
+staging's backend reads books from production's (`https://studio.almonium.com/api/v1`), so
 there is one library on the server instead of two copies of everything. The laptop's only peer
 is production (`SYNC_PEERS=prod`, promotion target `prod`). What follows describes the sync as
 it ran with both; the staging rows no longer apply.

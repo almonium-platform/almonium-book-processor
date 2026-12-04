@@ -6,16 +6,16 @@ import uuid
 
 import pytest
 
-from almonium_book_processor.catalog.front_matter import chapter_roles, retag
-from almonium_book_processor.catalog.models import Chapter, Edition, PipelineRun, Work
-from almonium_book_processor.catalog.services import persist_artifact
-from almonium_book_processor.models import (
+from almonium_studio.catalog.front_matter import chapter_roles, retag
+from almonium_studio.catalog.models import Chapter, Edition, PipelineRun, Work
+from almonium_studio.catalog.services import persist_artifact
+from almonium_studio.models import (
     BlockType,
     BookArtifact,
     EditionMetadata,
     SourceMetadata,
 )
-from almonium_book_processor.models import (
+from almonium_studio.models import (
     ContentBlock as ArtifactBlock,
 )
 

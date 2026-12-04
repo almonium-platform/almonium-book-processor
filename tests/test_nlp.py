@@ -1,6 +1,6 @@
 import pytest
 
-from almonium_book_processor.processing.nlp import aggregate_embeddings, align_embeddings
+from almonium_studio.processing.nlp import aggregate_embeddings, align_embeddings
 
 
 def test_alignment_is_monotonic_and_filters_low_confidence() -> None:

@@ -6,19 +6,19 @@ from types import SimpleNamespace
 import pytest
 from django.utils import timezone
 
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog.models import (
     Chapter,
     Edition,
     PipelineRun,
     QAWarning,
     Work,
 )
-from almonium_book_processor.catalog.only_started import only_started, set_only_started
-from almonium_book_processor.catalog.production import VERSION, advance, backed, queue_production
-from almonium_book_processor.catalog.publication import RIGHTS_UNCHECKED, RightsVerdict
+from almonium_studio.catalog.only_started import only_started, set_only_started
+from almonium_studio.catalog.production import VERSION, advance, backed, queue_production
+from almonium_studio.catalog.publication import RIGHTS_UNCHECKED, RightsVerdict
 
 pytestmark = pytest.mark.django_db
-CATALOG = "almonium_book_processor.catalog"
+CATALOG = "almonium_studio.catalog"
 
 
 class World:
@@ -450,8 +450,8 @@ def test_a_step_whose_job_waits_for_a_worker_is_given_longer(world):
 
 
 def test_a_call_a_step_makes_itself_and_the_plan_refuses_makes_the_book_wait(world, monkeypatch):
-    from almonium_book_processor.ai.cli_calls import AllowanceUsedUp
-    from almonium_book_processor.catalog import production
+    from almonium_studio.ai.cli_calls import AllowanceUsedUp
+    from almonium_studio.catalog import production
 
     calls = []
 
@@ -480,7 +480,7 @@ def test_a_call_a_step_makes_itself_and_the_plan_refuses_makes_the_book_wait(wor
 
 
 def test_a_paused_book_starts_nothing_and_goes_on_from_where_it_stood(world):
-    from almonium_book_processor.catalog.production import pause_book, resume_book
+    from almonium_studio.catalog.production import pause_book, resume_book
 
     world.ladder["B2"] = "probing"
     run = queue_production(world.source.id, ["B2"])
@@ -511,7 +511,7 @@ def test_a_paused_book_starts_nothing_and_goes_on_from_where_it_stood(world):
 
 
 def test_a_paused_book_held_by_circumstance_is_not_started_again(world):
-    from almonium_book_processor.catalog.production import pause_book, requeue_held
+    from almonium_studio.catalog.production import pause_book, requeue_held
 
     run = queue_production(world.source.id, ["B2"])
     PipelineRun.objects.filter(pk=run.pk).update(
@@ -835,7 +835,7 @@ def test_a_translation_is_made_beside_the_levels_not_after_them(translating):
 
 
 def test_productions_held_by_circumstance_are_started_again_and_the_rest_left_alone(world):
-    from almonium_book_processor.catalog.production import VERSION, requeue_held
+    from almonium_studio.catalog.production import VERSION, requeue_held
 
     def held(slug, error, minutes_ago=90):
         work = Work.objects.create(slug=f"held-{slug}", title=slug, author="Author")
@@ -872,7 +872,7 @@ def test_productions_held_by_circumstance_are_started_again_and_the_rest_left_al
 def test_a_level_written_by_a_production_that_died_is_adopted_not_written_again(world):
     """A killed production leaves its edition in review; the next one judges that edition."""
 
-    from almonium_book_processor.catalog.models import ContentBlock
+    from almonium_studio.catalog.models import ContentBlock
 
     world.ladder["B2"] = "probe_passed"
     written = world.edition_for("B2")
@@ -992,7 +992,7 @@ def test_a_chapter_too_long_to_rewrite_whole_is_still_labelled_within_the_allowa
 
 
 def test_a_production_started_again_keeps_what_the_held_one_rewrote(world):
-    from almonium_book_processor.catalog.production import VERSION, requeue_held
+    from almonium_studio.catalog.production import VERSION, requeue_held
 
     held = PipelineRun.objects.create(
         edition=world.source,
@@ -1026,7 +1026,7 @@ def test_the_dashboard_counts_the_held_books_and_its_button_starts_them_again(wo
     from django.contrib.auth import get_user_model
     from django.urls import reverse
 
-    from almonium_book_processor.catalog.production import VERSION, held
+    from almonium_studio.catalog.production import VERSION, held
 
     work = Work.objects.create(slug="held-button", title="Held", author="Author")
     source = Edition.objects.create(work=work, slug="held-button-en", language="en")
@@ -1123,7 +1123,7 @@ def test_the_level_below_one_finished_is_not_begun(world):
 
 
 def test_finishing_only_the_factory_starts_no_book_and_says_why(settings):
-    from almonium_book_processor.catalog import factory
+    from almonium_studio.catalog import factory
 
     settings.FACTORY_ENABLED = True
     factory.set_running(True)

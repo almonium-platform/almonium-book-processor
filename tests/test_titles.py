@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from almonium_book_processor.titles import calm_title
+from almonium_studio.titles import calm_title
 
 
 def test_a_shouting_title_is_calmed_and_the_rest_left_alone():

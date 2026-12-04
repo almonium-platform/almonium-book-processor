@@ -8,17 +8,17 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
-from almonium_book_processor.catalog import factory
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog import factory
+from almonium_studio.catalog.models import (
     Edition,
     PipelineRun,
     PlanMeterReading,
     SourceDownload,
     Work,
 )
-from almonium_book_processor.catalog.production import VERSION as PRODUCTION_VERSION
-from almonium_book_processor.catalog.promotion import PromotionTarget
-from almonium_book_processor.catalog.publication import PublicationError
+from almonium_studio.catalog.production import VERSION as PRODUCTION_VERSION
+from almonium_studio.catalog.promotion import PromotionTarget
+from almonium_studio.catalog.publication import PublicationError
 
 pytestmark = pytest.mark.django_db
 
@@ -72,7 +72,7 @@ def almonium(monkeypatch, settings):
     answers = Almonium([ROW])
     monkeypatch.setattr(factory, "_signed_post", answers)
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.download_source_edition.delay",
+        "almonium_studio.catalog.tasks.download_source_edition.delay",
         lambda edition_id: None,
     )
     return answers
@@ -108,14 +108,14 @@ def test_a_paused_factory_reports_but_starts_nothing_and_says_so(almonium):
 
 
 def test_the_factory_is_paused_until_first_started(settings):
-    from almonium_book_processor.catalog.models import FactorySwitch
+    from almonium_studio.catalog.models import FactorySwitch
 
     FactorySwitch.objects.all().delete()
     assert factory.switch().running is False
 
 
 def test_the_queue_lists_every_book_under_way_with_its_pause(almonium):
-    from almonium_book_processor.catalog.production import pause_book
+    from almonium_studio.catalog.production import pause_book
 
     meters()
     factory.tick()
@@ -203,7 +203,7 @@ def test_nothing_starts_without_room_on_both_plans(almonium):
 
 
 def test_a_paused_account_is_no_room_however_empty_its_week(almonium):
-    from almonium_book_processor.catalog.models import PlanAccountPause
+    from almonium_studio.catalog.models import PlanAccountPause
 
     meters(codex=5)
     PlanAccountPause.objects.create(provider="codex", account=".x")
@@ -269,7 +269,7 @@ def shelf_edition(production=None, status=Edition.Status.READY, slug="dracula"):
 def test_the_text_on_the_shelf_starts_the_production_it_was_fetched_for(settings, monkeypatch):
     settings.FACTORY_PROMOTE_TO = "staging"
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.produce_edition.delay", lambda run_id: None
+        "almonium_studio.catalog.tasks.produce_edition.delay", lambda run_id: None
     )
     edition = shelf_edition({"levels": [], "languages": ["uk"]})
 
@@ -321,7 +321,7 @@ def test_the_dashboard_starts_and_pauses_the_factory_and_a_book(client, settings
     from django.contrib.auth import get_user_model
     from django.urls import reverse
 
-    from almonium_book_processor.catalog.models import BookPause
+    from almonium_studio.catalog.models import BookPause
 
     settings.FACTORY_ENABLED = True
     client.force_login(get_user_model().objects.create_user("staff", is_staff=True))
@@ -421,7 +421,7 @@ def opened_book(monkeypatch, slug="looking-glass", **entry):
     monkeypatch.setattr(factory, "source_compatibility_problem", lambda listing: "")
     monkeypatch.setattr(factory, "import_bundle", lambda data, origin=None: {})
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.produce_edition.delay", lambda run_id: None
+        "almonium_studio.catalog.tasks.produce_edition.delay", lambda run_id: None
     )
     return edition, readers
 
@@ -464,7 +464,7 @@ def test_a_rated_book_and_an_unreadable_one_are_not_pulled(almonium, monkeypatch
 
 
 def test_readers_that_cannot_be_asked_do_not_stop_the_wanted_queue(almonium, monkeypatch):
-    from almonium_book_processor.catalog.promotion import PromotionError
+    from almonium_studio.catalog.promotion import PromotionError
 
     meters()
     _, readers = opened_book(monkeypatch)
@@ -481,7 +481,7 @@ def test_readers_that_cannot_be_asked_do_not_stop_the_wanted_queue(almonium, mon
 
 
 def test_opened_books_are_looked_for_in_each_environment_named(almonium, monkeypatch, settings):
-    from almonium_book_processor.catalog.promotion import PromotionError
+    from almonium_studio.catalog.promotion import PromotionError
 
     meters()
     settings.FACTORY_LIVE_FROM = ["prod", "missing", "staging"]
@@ -545,7 +545,7 @@ def test_a_book_opened_in_this_environment_is_made_where_it_is(almonium, monkeyp
     meters()
     settings.FACTORY_LIVE_FROM = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.produce_edition.delay", lambda run_id: None
+        "almonium_studio.catalog.tasks.produce_edition.delay", lambda run_id: None
     )
     edition = own_opened_book()
 
@@ -562,7 +562,7 @@ def test_a_book_opened_in_this_environment_is_made_where_it_is(almonium, monkeyp
 
 
 def test_the_judged_level_of_an_opened_book_is_published_without_a_person():
-    from almonium_book_processor.catalog.release_state import rated_since_arrival
+    from almonium_studio.catalog.release_state import rated_since_arrival
 
     edition = own_opened_book()
     sent = PipelineRun.objects.create(

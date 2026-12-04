@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from almonium_book_processor.ai.openai_provider import OpenAIBatchProvider
+from almonium_studio.ai.openai_provider import OpenAIBatchProvider
 
 
 class FakeFiles:

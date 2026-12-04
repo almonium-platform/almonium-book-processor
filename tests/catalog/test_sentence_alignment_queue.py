@@ -5,8 +5,8 @@ import pytest
 from django.conf import settings
 from django.core.management import call_command
 
-from almonium_book_processor.catalog.models import ContentBlock, Edition, PipelineRun
-from almonium_book_processor.catalog.sentence_alignment_queue import queue_for
+from almonium_studio.catalog.models import ContentBlock, Edition, PipelineRun
+from almonium_studio.catalog.sentence_alignment_queue import queue_for
 from tests.catalog.test_sentence_alignment import pair  # noqa: F401
 
 pytestmark = pytest.mark.django_db
@@ -73,7 +73,7 @@ def test_a_private_book_and_an_incomplete_pair_are_never_queued(pair):  # noqa: 
 
 def test_alignment_runs_on_its_own_queue():
     route = settings.CELERY_TASK_ROUTES[
-        "almonium_book_processor.catalog.tasks.align_edition_sentences"
+        "almonium_studio.catalog.tasks.align_edition_sentences"
     ]
     assert route == {"queue": settings.SENTENCE_ALIGNMENT_QUEUE}
 
@@ -81,16 +81,16 @@ def test_alignment_runs_on_its_own_queue():
 def test_finished_sentence_splitting_queues_the_edition_and_a_queuing_error_does_not_fail_it(
     pair,  # noqa: F811
 ):
-    from almonium_book_processor.catalog.tasks import split_edition_sentences
+    from almonium_studio.catalog.tasks import split_edition_sentences
 
     original, adapted = pair
     with (
         patch(
-            "almonium_book_processor.catalog.tasks.split_sentences",
+            "almonium_studio.catalog.tasks.split_sentences",
             side_effect=lambda text, language: text.split(" "),
         ),
         patch(
-            "almonium_book_processor.catalog.sentence_alignment_queue.queue_for",
+            "almonium_studio.catalog.sentence_alignment_queue.queue_for",
             side_effect=RuntimeError("broker away"),
         ) as queued,
     ):

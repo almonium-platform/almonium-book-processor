@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from almonium_book_processor.config.settings import PLAN_QUEUE, plan_task_routes
+from almonium_studio.config.settings import PLAN_QUEUE, plan_task_routes
 
 
 def test_nothing_is_routed_to_the_plan_queue_without_a_plan_seat():
@@ -12,19 +12,19 @@ def test_a_plan_seat_sends_the_generating_tasks_to_the_host_worker():
     routes = plan_task_routes("codex:gpt-6-astra")
 
     assert set(routes) == {
-        "almonium_book_processor.catalog.tasks.adapt_chapter_pilot",
-        "almonium_book_processor.catalog.tasks.adapt_book",
-        "almonium_book_processor.catalog.tasks.run_floor_probe",
-        "almonium_book_processor.catalog.tasks.audit_edition_fidelity",
+        "almonium_studio.catalog.tasks.adapt_chapter_pilot",
+        "almonium_studio.catalog.tasks.adapt_book",
+        "almonium_studio.catalog.tasks.run_floor_probe",
+        "almonium_studio.catalog.tasks.audit_edition_fidelity",
         # where judges are configured they are the chapter analysis
-        "almonium_book_processor.catalog.tasks.analyze_edition_chapters",
+        "almonium_studio.catalog.tasks.analyze_edition_chapters",
         # a production mends chapters itself, through the adapter and the judges
-        "almonium_book_processor.catalog.tasks.produce_edition",
+        "almonium_studio.catalog.tasks.produce_edition",
         # and has a translation written and reviewed on the plans
-        "almonium_book_processor.catalog.tasks.translate_edition_on_plan",
-        "almonium_book_processor.catalog.tasks.review_edition_translation",
+        "almonium_studio.catalog.tasks.translate_edition_on_plan",
+        "almonium_studio.catalog.tasks.review_edition_translation",
         # the marginal notes can be written on a plan too
-        "almonium_book_processor.catalog.tasks.generate_chapter_glosses",
+        "almonium_studio.catalog.tasks.generate_chapter_glosses",
     }
     assert all(route == {"queue": PLAN_QUEUE} for route in routes.values())
 
@@ -37,7 +37,7 @@ def test_a_plan_judge_or_auditor_alone_also_sends_them_there():
 
 
 def test_the_routed_names_are_real_tasks():
-    from almonium_book_processor.catalog import tasks
+    from almonium_studio.catalog import tasks
 
     for name in plan_task_routes("claude-code:claude-opus-5-5"):
         assert getattr(tasks, name.rsplit(".", 1)[1]).name == name
@@ -49,7 +49,7 @@ def test_a_bare_model_on_a_plan_sends_the_generating_tasks_to_the_host_worker():
 
 
 def test_each_step_with_a_model_alone_goes_to_the_host_worker_when_its_model_is_on_a_plan():
-    from almonium_book_processor.config.settings import step_task_routes
+    from almonium_studio.config.settings import step_task_routes
 
     models = {
         "quality": "gpt-5.6-terra",
@@ -70,12 +70,12 @@ def test_each_step_with_a_model_alone_goes_to_the_host_worker_when_its_model_is_
 
 
 def test_the_step_routed_names_are_real_tasks():
-    from almonium_book_processor.catalog import tasks
-    from almonium_book_processor.config.settings import STEP_TASKS
+    from almonium_studio.catalog import tasks
+    from almonium_studio.config.settings import STEP_TASKS
 
     for names, _ in STEP_TASKS:
         for name in names:
-            assert getattr(tasks, name).name == f"almonium_book_processor.catalog.tasks.{name}"
+            assert getattr(tasks, name).name == f"almonium_studio.catalog.tasks.{name}"
 
 
 def test_a_single_question_goes_to_the_plan_workers_unless_a_queue_is_named_for_it():
@@ -83,8 +83,8 @@ def test_a_single_question_goes_to_the_plan_workers_unless_a_queue_is_named_for_
     import sys
 
     read = (
-        "from almonium_book_processor.config import settings as s;"
-        "print(s.CELERY_TASK_ROUTES['almonium_book_processor.catalog.tasks.answer_outside_request']['queue'])"
+        "from almonium_studio.config import settings as s;"
+        "print(s.CELERY_TASK_ROUTES['almonium_studio.catalog.tasks.answer_outside_request']['queue'])"
     )
 
     def queue(named):

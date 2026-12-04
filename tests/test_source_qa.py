@@ -1,4 +1,4 @@
-from almonium_book_processor.processing.source_qa import SourceQABlock, analyze_source_quality
+from almonium_studio.processing.source_qa import SourceQABlock, analyze_source_quality
 
 
 def frequencies(text: str, language: str) -> float:

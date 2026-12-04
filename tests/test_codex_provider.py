@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from almonium_book_processor.ai.codex_provider import CodexProvider, codex_meter, forget_thread
+from almonium_studio.ai.codex_provider import CodexProvider, codex_meter, forget_thread
 
 BODY = {
     "model": "gpt-6.1-sol",
@@ -179,7 +179,7 @@ def test_a_timeout_is_not_tried_again_in_the_same_call():
 
     import subprocess
 
-    from almonium_book_processor.ai.cli_calls import CallFailed
+    from almonium_studio.ai.cli_calls import CallFailed
 
     calls = []
 
@@ -249,7 +249,7 @@ def test_a_failed_call_that_used_tokens_is_counted_with_the_one_that_answered():
 
 
 def test_a_call_that_fails_twice_says_what_both_attempts_used():
-    from almonium_book_processor.ai.cli_calls import spent_by
+    from almonium_studio.ai.cli_calls import spent_by
 
     provider, calls = provider_with(stdout=answer(text="not json"))
 
@@ -261,7 +261,7 @@ def test_a_call_that_fails_twice_says_what_both_attempts_used():
 
 
 def test_a_usage_limit_refusal_is_an_allowance_used_up_error():
-    from almonium_book_processor.ai.cli_calls import AllowanceUsedUp
+    from almonium_studio.ai.cli_calls import AllowanceUsedUp
 
     provider, calls = provider_with(
         stdout=events(
@@ -370,8 +370,8 @@ def test_a_codex_account_out_of_allowance_hands_the_call_to_the_next_open_one():
 
 
 def test_with_every_codex_account_paused_the_call_holds_its_book():
-    from almonium_book_processor.ai.cli_calls import AllowanceUsedUp
-    from almonium_book_processor.ai.codex_provider import EVERY_ACCOUNT_PAUSED
+    from almonium_studio.ai.cli_calls import AllowanceUsedUp
+    from almonium_studio.ai.codex_provider import EVERY_ACCOUNT_PAUSED
 
     provider = CodexProvider(binary="codex", runner=lambda *a, **k: None, accounts=lambda: [])
 

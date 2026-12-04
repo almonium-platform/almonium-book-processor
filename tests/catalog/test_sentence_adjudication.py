@@ -3,16 +3,16 @@ from unittest.mock import patch
 
 import pytest
 
-from almonium_book_processor.ai.cli_calls import AllowanceUsedUp
-from almonium_book_processor.catalog import sentence_adjudication as adjudication
-from almonium_book_processor.catalog.models import (
+from almonium_studio.ai.cli_calls import AllowanceUsedUp
+from almonium_studio.catalog import sentence_adjudication as adjudication
+from almonium_studio.catalog.models import (
     AIRun,
     AlignmentJudgment,
     EditionArtifact,
     PipelineRun,
 )
-from almonium_book_processor.catalog.offline_sentence_alignment import processor_version
-from almonium_book_processor.catalog.parallel_content import inherited_payload, pair_hash
+from almonium_studio.catalog.offline_sentence_alignment import processor_version
+from almonium_studio.catalog.parallel_content import inherited_payload, pair_hash
 from tests.catalog.test_sentence_alignment import pair  # noqa: F401
 
 pytestmark = pytest.mark.django_db
@@ -142,7 +142,7 @@ def test_a_judgment_is_found_by_its_clauses_under_a_later_offline_version(aligne
     primary, secondary = aligned.edition, aligned.edition.derived_editions.get()
     # the artifact made from the earlier offline version no longer stands in for anything
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.offline_sentence_alignment.processor_version",
+        "almonium_studio.catalog.offline_sentence_alignment.processor_version",
         lambda model=None: later,
     )
     block = inherited_payload(primary, secondary)["blocks"][0]
@@ -222,7 +222,7 @@ def test_a_long_stretch_and_one_asked_before_each_get_a_call_to_themselves():
 def test_a_pair_is_queued_for_a_model_when_its_alignment_succeeds_only_where_a_plan_is(
     aligned, settings, monkeypatch
 ):
-    from almonium_book_processor.catalog import tasks
+    from almonium_studio.catalog import tasks
 
     queued = []
     monkeypatch.setattr(tasks.adjudicate_sentence_alignment, "delay", queued.append)
@@ -239,7 +239,7 @@ def test_the_task_notes_the_outcome_on_the_run_and_waits_out_a_refused_plan(
 ):
     from celery.exceptions import Retry
 
-    from almonium_book_processor.catalog import tasks
+    from almonium_studio.catalog import tasks
 
     settings.SENTENCE_ADJUDICATION_MODEL = MODEL
     monkeypatch.setattr(adjudication, "TASK_WORKERS", 1)

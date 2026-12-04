@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from almonium_book_processor.catalog import covers, tasks
+from almonium_studio.catalog import covers, tasks
 
 FRONTISPIECE = {
     "title": "File:Frontispiece 1831.jpg",
@@ -154,7 +154,7 @@ def test_nothing_good_anywhere_is_recorded_as_such(monkeypatch):
 
 
 def test_the_decision_is_told_to_the_mirrors_as_well(monkeypatch):
-    from almonium_book_processor.catalog import publication
+    from almonium_studio.catalog import publication
 
     almonium = Almonium([TITLE_PAGE], fitting=[])
     monkeypatch.setattr(covers, "almonium", almonium)
@@ -223,7 +223,7 @@ def test_a_work_already_decided_is_not_looked_at_again_and_a_hold_is_not_a_failu
 
 def test_a_request_waits_for_an_almonium_that_is_restarting(monkeypatch):
     monkeypatch.setenv("ALMONIUM_API_URL", "http://almonium.test/v1")
-    monkeypatch.setenv("ALMONIUM_BOOKS_PUBLISHER_SECRET", "secret")
+    monkeypatch.setenv("ALMONIUM_STUDIO_PUBLISHER_SECRET", "secret")
     attempts, waits = [], []
 
     class Answer:

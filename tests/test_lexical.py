@@ -4,8 +4,8 @@ import sys
 
 import pytest
 
-from almonium_book_processor.processing import lexical
-from almonium_book_processor.processing.lexical import LexicalBlock, analyze_lexicon
+from almonium_studio.processing import lexical
+from almonium_studio.processing.lexical import LexicalBlock, analyze_lexicon
 
 
 class FakeToken:

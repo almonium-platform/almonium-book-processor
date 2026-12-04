@@ -8,7 +8,7 @@ from pathlib import Path
 
 from django.conf import settings
 
-from almonium_book_processor.languages import LANGUAGE_CODES, normalize_language_code
+from almonium_studio.languages import LANGUAGE_CODES, normalize_language_code
 
 PYPROJECT = Path(__file__).resolve().parents[1] / "pyproject.toml"
 

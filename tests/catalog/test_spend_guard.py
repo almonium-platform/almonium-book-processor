@@ -9,7 +9,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog.models import (
     AIRun,
     Edition,
     EditionTombstone,
@@ -18,7 +18,7 @@ from almonium_book_processor.catalog.models import (
     PromptTemplate,
     Work,
 )
-from almonium_book_processor.catalog.spend_guard import guard_report, latest_report, record_report
+from almonium_studio.catalog.spend_guard import guard_report, latest_report, record_report
 
 pytestmark = pytest.mark.django_db
 
@@ -145,7 +145,7 @@ def test_the_dashboard_shows_the_newest_report_and_runs_the_guard_on_request(
 
     ran = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.run_spend_guard.delay", lambda: ran.append(1)
+        "almonium_studio.catalog.tasks.run_spend_guard.delay", lambda: ran.append(1)
     )
     response = client.post(reverse("catalog:run-spend-guard"))
     assert response.status_code == 302 and ran == [1]

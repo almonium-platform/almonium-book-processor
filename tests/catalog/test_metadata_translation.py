@@ -9,22 +9,22 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
-from almonium_book_processor.catalog.chapter_analysis import (
+from almonium_studio.catalog.chapter_analysis import (
     _hash,
     analysis_spec,
     current_chapter_hashes,
 )
-from almonium_book_processor.catalog.chapter_projections import (
+from almonium_studio.catalog.chapter_projections import (
     DIFFICULTY_VERSION,
     SUMMARY_VERSION,
 )
-from almonium_book_processor.catalog.metadata_translation import (
+from almonium_studio.catalog.metadata_translation import (
     queue_for_translations_of,
     queue_metadata_translation,
     run_metadata_translation,
     title_page_current,
 )
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog.models import (
     AIRun,
     Chapter,
     ContentBlock,
@@ -33,8 +33,8 @@ from almonium_book_processor.catalog.models import (
     PipelineRun,
     Work,
 )
-from almonium_book_processor.catalog.public_chapters import public_chapters
-from almonium_book_processor.catalog.tasks import publication_blocker
+from almonium_studio.catalog.public_chapters import public_chapters
+from almonium_studio.catalog.tasks import publication_blocker
 
 pytestmark = pytest.mark.django_db
 
@@ -44,7 +44,7 @@ def configured(settings, monkeypatch):
     settings.OPENAI_API_KEY = "fake"
     settings.OPENAI_TRANSLATION_QUALITY_MODEL = "test-model"
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.translate_edition_metadata.delay", lambda _: None
+        "almonium_studio.catalog.tasks.translate_edition_metadata.delay", lambda _: None
     )
 
 
@@ -203,7 +203,7 @@ class Provider:
 def _sentence_hash(edition):
     from django.conf import settings
 
-    from almonium_book_processor.catalog.tasks import _edition_content_hash, _text_hash
+    from almonium_studio.catalog.tasks import _edition_content_hash, _text_hash
 
     return _text_hash(
         edition.source_sha256,
@@ -328,7 +328,7 @@ def test_a_failed_run_flags_the_edition_and_a_retry_reuses_finished_calls(source
 
 def test_a_transient_provider_error_is_retried_within_the_call(source, ukrainian, monkeypatch):
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.metadata_translation.time.sleep", lambda _: None
+        "almonium_studio.catalog.metadata_translation.time.sleep", lambda _: None
     )
     analysed(source, 1, ["Walton writes home."])
     run = queue_metadata_translation(str(ukrainian.id))
@@ -416,11 +416,11 @@ def test_the_metadata_form_edits_a_derived_editions_own_blurb(client, source, uk
 def test_the_public_api_and_publication_carry_the_editions_own_blurb(
     client, source, ukrainian, monkeypatch
 ):
-    from almonium_book_processor.catalog.publication import publish_to_almonium
+    from almonium_studio.catalog.publication import publish_to_almonium
 
     sent = {}
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.publication._signed_post",
+        "almonium_studio.catalog.publication._signed_post",
         lambda path, payload, failure: sent.update(payload) or {"bookId": "b"},
     )
     publish_to_almonium(ukrainian)

@@ -3,9 +3,9 @@ from __future__ import annotations
 import pytest
 from defusedxml.common import DefusedXmlException
 
-from almonium_book_processor.ingest.source import ingest_source
-from almonium_book_processor.ingest.tei import ingest_tei
-from almonium_book_processor.models import (
+from almonium_studio.ingest.source import ingest_source
+from almonium_studio.ingest.tei import ingest_tei
+from almonium_studio.models import (
     BlockType,
     IngestionWarningSeverity,
     ingestion_warning_severity,

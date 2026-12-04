@@ -9,9 +9,9 @@ from decimal import Decimal
 import pytest
 from django.core.management import call_command
 
-from almonium_book_processor.ai.cli_calls import AllowanceUsedUp, CallFailed
-from almonium_book_processor.catalog import budgets, outside_calls
-from almonium_book_processor.catalog.models import AIRun, ProviderBudget
+from almonium_studio.ai.cli_calls import AllowanceUsedUp, CallFailed
+from almonium_studio.catalog import budgets, outside_calls
+from almonium_studio.catalog.models import AIRun, ProviderBudget
 
 pytestmark = pytest.mark.django_db
 
@@ -123,7 +123,7 @@ def test_a_refused_allowance_holds_and_buys_nothing():
 def test_the_owners_cap_holds_the_dictionary_before_the_plan_is_asked(monkeypatch):
     asked = []
     monkeypatch.setattr(
-        "almonium_book_processor.ai.antigravity_provider.AntigravityProvider._ask",
+        "almonium_studio.ai.antigravity_provider.AntigravityProvider._ask",
         lambda self, body: asked.append(body),
     )
     outside_calls.ask(REQUEST, provider=Fake())
@@ -232,14 +232,14 @@ def test_images_are_refused_on_a_seat_that_cannot_be_handed_a_file_or_when_they_
 
 
 def test_a_queued_request_is_answered_by_a_plan_worker_and_read_back(client, monkeypatch, settings):
-    from almonium_book_processor.catalog.models import OutsideRequest
+    from almonium_studio.catalog.models import OutsideRequest
 
-    monkeypatch.setenv("ALMONIUM_BOOKS_PUBLISHER_SECRET", "s3cret")
+    monkeypatch.setenv("ALMONIUM_STUDIO_PUBLISHER_SECRET", "s3cret")
     queued = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.answer_outside_request.delay", queued.append
+        "almonium_studio.catalog.tasks.answer_outside_request.delay", queued.append
     )
-    secret = {"HTTP_X_ALMONIUM_BOOKS_SECRET": "s3cret"}
+    secret = {"HTTP_X_ALMONIUM_STUDIO_SECRET": "s3cret"}
 
     assert (
         client.post("/api/v1/internal/ai-requests/", REQUEST, "application/json").status_code == 403
@@ -259,7 +259,7 @@ def test_a_queued_request_is_answered_by_a_plan_worker_and_read_back(client, mon
 
 def test_a_queued_request_that_breaks_or_is_held_says_so_to_its_caller(monkeypatch):
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.answer_outside_request.delay", lambda _id: None
+        "almonium_studio.catalog.tasks.answer_outside_request.delay", lambda _id: None
     )
     held = outside_calls.queue(REQUEST)
     monkeypatch.setattr(
@@ -282,7 +282,7 @@ def test_a_queued_request_that_breaks_or_is_held_says_so_to_its_caller(monkeypat
 
 
 def test_ask_skips_the_system_checks_that_cost_a_gigabyte_a_call():
-    from almonium_book_processor.catalog.management.commands.ask import Command
+    from almonium_studio.catalog.management.commands.ask import Command
 
     # each writer's call is its own process: the checks import every view and the admin
     assert Command.requires_system_checks == []

@@ -4,7 +4,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog.models import (
     Chapter,
     ContentBlock,
     Edition,
@@ -12,11 +12,11 @@ from almonium_book_processor.catalog.models import (
     PipelineRun,
     Work,
 )
-from almonium_book_processor.catalog.tasks import (
+from almonium_studio.catalog.tasks import (
     analyze_edition_lexicon,
     process_normalized_edition,
 )
-from almonium_book_processor.processing.lexical import LexicalModelUnavailable
+from almonium_studio.processing.lexical import LexicalModelUnavailable
 
 pytestmark = pytest.mark.django_db
 
@@ -52,11 +52,11 @@ def _edition() -> Edition:
 def test_lexical_task_persists_two_versioned_artifacts_idempotently(monkeypatch) -> None:
     edition = _edition()
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.lexical_runtime_signature",
+        "almonium_studio.catalog.tasks.lexical_runtime_signature",
         lambda language: {"wordfreq_version": "test"},
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.analyze_lexicon",
+        "almonium_studio.catalog.tasks.analyze_lexicon",
         lambda blocks, language: (
             {
                 "schema_version": 1,
@@ -94,11 +94,11 @@ def test_lexical_task_persists_two_versioned_artifacts_idempotently(monkeypatch)
 def test_lexical_task_creates_new_artifact_versions_after_text_changes(monkeypatch) -> None:
     edition = _edition()
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.lexical_runtime_signature",
+        "almonium_studio.catalog.tasks.lexical_runtime_signature",
         lambda language: {"wordfreq_version": "test"},
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.analyze_lexicon",
+        "almonium_studio.catalog.tasks.analyze_lexicon",
         lambda blocks, language: (
             {
                 "schema_version": 1,
@@ -134,15 +134,15 @@ def test_standalone_original_becomes_ready_and_queues_enrichment(monkeypatch) ->
     edition = _edition()
     queued = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.split_sentences",
+        "almonium_studio.catalog.tasks.split_sentences",
         lambda text, language: [text],
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.analyze_edition_lexicon.delay",
+        "almonium_studio.catalog.tasks.analyze_edition_lexicon.delay",
         lambda edition_id: queued.append(("lexical", edition_id)),
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.analyze_edition_source_quality.delay",
+        "almonium_studio.catalog.tasks.analyze_edition_source_quality.delay",
         lambda edition_id: queued.append(("source_qa", edition_id)),
     )
 
@@ -157,7 +157,7 @@ def test_lexical_queue_failure_does_not_block_standalone_original(monkeypatch) -
     edition = _edition()
     queued = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.split_sentences",
+        "almonium_studio.catalog.tasks.split_sentences",
         lambda text, language: [text],
     )
 
@@ -165,11 +165,11 @@ def test_lexical_queue_failure_does_not_block_standalone_original(monkeypatch) -
         raise RuntimeError("broker unavailable")
 
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.analyze_edition_lexicon.delay",
+        "almonium_studio.catalog.tasks.analyze_edition_lexicon.delay",
         fail_to_queue,
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.analyze_edition_source_quality.delay",
+        "almonium_studio.catalog.tasks.analyze_edition_source_quality.delay",
         queued.append,
     )
 
@@ -227,7 +227,7 @@ def test_lexical_task_cancels_the_run_when_no_lemmatizer_is_installed(monkeypatc
         raise LexicalModelUnavailable(f"The spaCy model for {language!r} is not installed.")
 
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.lexical_runtime_signature", unavailable
+        "almonium_studio.catalog.tasks.lexical_runtime_signature", unavailable
     )
 
     analyze_edition_lexicon.run(str(edition.id))

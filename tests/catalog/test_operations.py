@@ -11,8 +11,8 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.utils import timezone
 
-from almonium_book_processor.ai.cli_calls import on_open_account
-from almonium_book_processor.catalog.models import (
+from almonium_studio.ai.cli_calls import on_open_account
+from almonium_studio.catalog.models import (
     AIRun,
     Edition,
     ModelConfiguration,
@@ -250,7 +250,7 @@ def test_a_writer_shows_how_much_of_its_list_is_written_and_how_deep_the_lists_g
 ):
     import json
 
-    from almonium_book_processor.catalog.models import LexiconWriter
+    from almonium_studio.catalog.models import LexiconWriter
 
     status = tmp_path / "status.json"
     status.write_text(

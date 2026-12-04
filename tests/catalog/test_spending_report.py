@@ -10,8 +10,8 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
-from almonium_book_processor.catalog import spending_report
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog import spending_report
+from almonium_studio.catalog.models import (
     AIRun,
     Edition,
     ModelConfiguration,

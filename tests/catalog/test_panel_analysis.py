@@ -6,13 +6,13 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
-from almonium_book_processor.catalog.chapter_analysis import (
+from almonium_studio.catalog.chapter_analysis import (
     analysis_context,
     analyze_chapters,
     edition_spec,
     queue_analysis,
 )
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog.models import (
     Chapter,
     ContentBlock,
     Edition,
@@ -31,7 +31,7 @@ def edition(settings, monkeypatch):
     settings.DIFFICULTY_JUDGES = JUDGES
     settings.DIFFICULTY_READINGS = 3
     for task in ("analyze_edition_chapters", "project_chapter_analysis"):
-        monkeypatch.setattr(f"almonium_book_processor.catalog.tasks.{task}.delay", lambda _: None)
+        monkeypatch.setattr(f"almonium_studio.catalog.tasks.{task}.delay", lambda _: None)
     work = Work.objects.create(slug="judged", title="A book", author="Author")
     edition = Edition.objects.create(
         work=work,
@@ -135,7 +135,7 @@ def test_the_judges_read_an_original_once_each_by_the_whole_rubric_and_theirs_is
 def test_the_judges_read_an_adaptation_for_its_wording_and_are_not_asked_twice(
     edition,
 ):
-    from almonium_book_processor.catalog.adaptation_wording import check_edition
+    from almonium_studio.catalog.adaptation_wording import check_edition
 
     edition.edition_type = Edition.EditionType.ADAPTATION
     edition.save()
@@ -171,7 +171,7 @@ def test_without_judges_the_single_model_is_the_analysis(edition, settings):
 
 
 def test_a_reading_left_running_by_a_worker_that_died_is_taken_up_again(edition):
-    from almonium_book_processor.catalog.adaptation_wording import judge_verdicts
+    from almonium_studio.catalog.adaptation_wording import judge_verdicts
 
     chapter = edition.chapters.get(sequence=1)
 
@@ -197,7 +197,7 @@ def test_a_reading_left_running_by_a_worker_that_died_is_taken_up_again(edition)
 
 
 def test_the_estimate_counts_every_judge_and_every_reading_of_what_is_unread(edition):
-    from almonium_book_processor.catalog.estimates import chapter_analysis
+    from almonium_studio.catalog.estimates import chapter_analysis
 
     before = chapter_analysis(edition)
     assert before.usd > 0 and "2 chapters for claude-opus-5-5 + gpt-6.1-sol" in before.note
@@ -239,7 +239,7 @@ class ByChapter(Judges):
 
 
 def test_one_chapter_in_ten_may_read_a_level_higher_when_the_judges_disagree(edition, settings):
-    from almonium_book_processor.catalog.adaptation_quality import adaptation_quality
+    from almonium_studio.catalog.adaptation_quality import adaptation_quality
 
     settings.DIFFICULTY_READINGS = 1
     _adaptation_of(edition, 10)
@@ -257,7 +257,7 @@ def test_one_chapter_in_ten_may_read_a_level_higher_when_the_judges_disagree(edi
 def test_one_chapter_both_judges_read_above_the_target_is_above_but_within_the_allowance(
     edition, settings
 ):
-    from almonium_book_processor.catalog.adaptation_quality import adaptation_quality
+    from almonium_studio.catalog.adaptation_quality import adaptation_quality
 
     settings.DIFFICULTY_READINGS = 1
     _adaptation_of(edition, 10)
@@ -273,7 +273,7 @@ def test_one_chapter_both_judges_read_above_the_target_is_above_but_within_the_a
 
 
 def test_more_chapters_above_the_target_than_the_allowance_hold_the_book(edition, settings):
-    from almonium_book_processor.catalog.adaptation_quality import adaptation_quality
+    from almonium_studio.catalog.adaptation_quality import adaptation_quality
 
     settings.DIFFICULTY_READINGS = 1
     _adaptation_of(edition, 10)
@@ -288,7 +288,7 @@ def test_more_chapters_above_the_target_than_the_allowance_hold_the_book(edition
 
 
 def test_more_disputed_chapters_than_the_allowance_all_hold_the_book(edition, settings):
-    from almonium_book_processor.catalog.adaptation_quality import adaptation_quality
+    from almonium_studio.catalog.adaptation_quality import adaptation_quality
 
     settings.DIFFICULTY_READINGS = 1
     _adaptation_of(edition, 10)
@@ -315,7 +315,7 @@ def test_a_cancelled_analysis_is_not_started_again_by_its_old_message(edition):
 
 
 def test_a_chapter_the_judges_disagree_about_is_read_three_times_by_each(edition, settings):
-    from almonium_book_processor.catalog.adaptation_wording import check_chapter, wording_judges
+    from almonium_studio.catalog.adaptation_wording import check_chapter, wording_judges
 
     _adaptation_of(edition, 2)
     judges = ByChapter({"claude-opus-5-5": set(), "gpt-6.1-sol": {2}})
@@ -340,7 +340,7 @@ def test_a_chapter_the_judges_disagree_about_is_read_three_times_by_each(edition
 def test_a_price_change_does_not_make_the_judges_read_again(edition, monkeypatch):
     """The price table changed five times in October 2026; each time every chapter was re-read."""
 
-    from almonium_book_processor.catalog import pilot_difficulty
+    from almonium_studio.catalog import pilot_difficulty
 
     judges = Judges({"claude-opus-5-5": "B2", "gpt-6.1-sol": "C1"})
     analyze_chapters(str(queue_analysis(str(edition.id)).id), provider=judges)
@@ -361,7 +361,7 @@ def test_a_price_change_does_not_make_the_judges_read_again(edition, monkeypatch
 def test_readings_kept_under_the_old_price_bearing_identity_still_stand(edition):
     """What the judges read before prices left the identity is not read again after it."""
 
-    from almonium_book_processor.catalog.chapter_analysis import _hash, spec_identity
+    from almonium_studio.catalog.chapter_analysis import _hash, spec_identity
 
     judges = Judges({"claude-opus-5-5": "B2", "gpt-6.1-sol": "C1"})
     first = queue_analysis(str(edition.id))
@@ -374,7 +374,7 @@ def test_readings_kept_under_the_old_price_bearing_identity_still_stand(edition)
         spec = summary["spec"]
         blocks = None
         key, _, _ = run.idempotency_key.rpartition(":")
-        from almonium_book_processor.catalog.chapter_analysis import chapter_blocks
+        from almonium_studio.catalog.chapter_analysis import chapter_blocks
 
         chapter = edition.chapters.get(pk=summary["chapter_id"])
         blocks = chapter_blocks(chapter)

@@ -3,7 +3,7 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-name = "almonium-book-processor"
+name = "almonium-studio"
 version = "0.2.0"
 description = "Admin, API, and processing service for Almonium ebooks"
 readme = "README.md"
@@ -90,11 +90,11 @@ worker = [
 allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/almonium_book_processor"]
+packages = ["src/almonium_studio"]
 
 [tool.pytest.ini_options]
 addopts = "-q"
-DJANGO_SETTINGS_MODULE = "almonium_book_processor.config.settings"
+DJANGO_SETTINGS_MODULE = "almonium_studio.config.settings"
 testpaths = ["tests"]
 
 [tool.ruff]

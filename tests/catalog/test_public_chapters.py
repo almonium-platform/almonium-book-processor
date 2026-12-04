@@ -2,9 +2,9 @@ from unittest.mock import patch
 
 import pytest
 
-from almonium_book_processor.catalog.chapter_analysis import current_chapter_hashes
-from almonium_book_processor.catalog.chapter_projections import DIFFICULTY_VERSION, SUMMARY_VERSION
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog.chapter_analysis import current_chapter_hashes
+from almonium_studio.catalog.chapter_projections import DIFFICULTY_VERSION, SUMMARY_VERSION
+from almonium_studio.catalog.models import (
     Chapter,
     ContentBlock,
     Edition,
@@ -38,7 +38,7 @@ def test_public_chapters_are_safe_current_projections(client):
         ],
     }
     with patch(
-        "almonium_book_processor.catalog.public_chapters.analysis_context", return_value=context
+        "almonium_studio.catalog.public_chapters.analysis_context", return_value=context
     ):
         assert client.get(url).json() == [
             {
@@ -125,7 +125,7 @@ def test_public_chapters_keep_the_last_complete_projection_when_the_run_is_stale
     url = "/api/v1/public/editions/kept-en/chapters/"
     context = {"projection_state": "stale", "chapter_projections": []}
     with patch(
-        "almonium_book_processor.catalog.public_chapters.analysis_context", return_value=context
+        "almonium_studio.catalog.public_chapters.analysis_context", return_value=context
     ):
         response = client.get(url)
         rows = response.json()

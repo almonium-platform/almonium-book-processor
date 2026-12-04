@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from almonium_book_processor.processing import nlp
+from almonium_studio.processing import nlp
 
 
 def fake_torch(*, cuda=False, cuda_bf16=False, mps=False, avx512_bf16=False):

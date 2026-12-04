@@ -2,13 +2,13 @@ import uuid
 
 import pytest
 
-from almonium_book_processor.catalog import artifact_pruning
-from almonium_book_processor.catalog.chapter_projections import (
+from almonium_studio.catalog import artifact_pruning
+from almonium_studio.catalog.chapter_projections import (
     BOOK_VERSION,
     DIFFICULTY_VERSION,
     SUMMARY_VERSION,
 )
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog.models import (
     Chapter,
     ContentBlock,
     Edition,
@@ -17,8 +17,8 @@ from almonium_book_processor.catalog.models import (
     TextQualityFinding,
     Work,
 )
-from almonium_book_processor.catalog.offline_sentence_alignment import processor_version
-from almonium_book_processor.catalog.parallel_content import pair_hash
+from almonium_studio.catalog.offline_sentence_alignment import processor_version
+from almonium_studio.catalog.parallel_content import pair_hash
 
 pytestmark = pytest.mark.django_db
 

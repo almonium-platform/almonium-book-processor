@@ -9,8 +9,8 @@ import pytest
 from django.core.files.base import ContentFile
 from django.core.management import CommandError, call_command
 
-from almonium_book_processor.catalog import tasks
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog import tasks
+from almonium_studio.catalog.models import (
     Chapter,
     ContentBlock,
     Edition,

@@ -6,13 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from almonium_book_processor.catalog.models import Work
-from almonium_book_processor.config.db_routers import LexiconRouter
+from almonium_studio.catalog.models import Work
+from almonium_studio.config.db_routers import LexiconRouter
 
 SETTINGS_FILE = (
     Path(__file__).resolve().parents[1]
     / "src"
-    / "almonium_book_processor"
+    / "almonium_studio"
     / "config"
     / "settings.py"
 )
@@ -35,7 +35,7 @@ def test_settings_have_no_lexicon_alias_without_the_variable(monkeypatch):
     loaded = load_settings(monkeypatch)
 
     assert set(loaded.DATABASES) == {"default"}
-    assert loaded.DATABASE_ROUTERS == ["almonium_book_processor.config.db_routers.LexiconRouter"]
+    assert loaded.DATABASE_ROUTERS == ["almonium_studio.config.db_routers.LexiconRouter"]
 
 
 def test_settings_add_a_read_only_lexicon_alias_from_the_variable(monkeypatch):

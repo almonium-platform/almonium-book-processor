@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from almonium_book_processor.ai.pricing import PLAN_SHARE_OF_LIST, call_cost, has_price, list_cost
+from almonium_studio.ai.pricing import PLAN_SHARE_OF_LIST, call_cost, has_price, list_cost
 
 TOKENS = {"input_tokens": 1_000_000, "cached_input_tokens": 500_000, "output_tokens": 1_000_000}
 
@@ -34,7 +34,7 @@ def test_a_model_without_a_price_is_known_before_any_call():
 def test_a_call_the_claude_cli_priced_costs_that_price_times_the_plans_share():
     from decimal import Decimal
 
-    from almonium_book_processor.ai.pricing import PLAN_SHARE_OF_LIST, plan_priced
+    from almonium_studio.ai.pricing import PLAN_SHARE_OF_LIST, plan_priced
 
     computed = Decimal("0.010000")
     # the CLI's own list price of the call, cache writes and all, is what the meter saw

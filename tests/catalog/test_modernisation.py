@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from almonium_book_processor.catalog.models import Chapter, ContentBlock, Edition, Work
-from almonium_book_processor.catalog.modernisation import (
+from almonium_studio.catalog.models import Chapter, ContentBlock, Edition, Work
+from almonium_studio.catalog.modernisation import (
     queue_advice,
     ready_to_generate,
     recommended_now,
@@ -46,7 +46,7 @@ def original(settings, monkeypatch):
         )
         chapters.append(chapter)
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.modernisation.analysis_context",
+        "almonium_studio.catalog.modernisation.analysis_context",
         lambda _: {
             "projection_state": "complete",
             "chapter_analysis_run": SimpleNamespace(id=uuid.uuid4()),
@@ -60,7 +60,7 @@ def original(settings, monkeypatch):
         },
     )
     # Keep the saved analysis identity stable across queueing and execution.
-    from almonium_book_processor.catalog import modernisation
+    from almonium_studio.catalog import modernisation
 
     context = modernisation.analysis_context(edition)
     monkeypatch.setattr(modernisation, "analysis_context", lambda _: context)
@@ -113,7 +113,7 @@ def test_advice_is_versioned_paid_and_does_not_change_original(original):
 
 def test_advice_requires_current_analysis(original, monkeypatch):
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.modernisation.analysis_context",
+        "almonium_studio.catalog.modernisation.analysis_context",
         lambda _: {"projection_state": "stale"},
     )
     with pytest.raises(ValueError, match="current, complete"):
@@ -125,7 +125,7 @@ def test_positive_advice_expires_when_source_analysis_changes(original, monkeypa
     run_advice(run.id, provider=Provider(recommend=True))
     assert recommended_now(original)
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.modernisation.analysis_context",
+        "almonium_studio.catalog.modernisation.analysis_context",
         lambda _: {"projection_state": "stale"},
     )
     assert not recommended_now(original)
@@ -134,8 +134,8 @@ def test_positive_advice_expires_when_source_analysis_changes(original, monkeypa
 def test_advice_on_a_plan_with_no_allowance_left_is_paid_for_on_the_api(
     original, settings, monkeypatch
 ):
-    from almonium_book_processor.ai import gateway
-    from almonium_book_processor.ai.cli_calls import AllowanceUsedUp
+    from almonium_studio.ai import gateway
+    from almonium_studio.ai.cli_calls import AllowanceUsedUp
 
     settings.AI_PLANS = "codex"
     settings.OPENAI_TRANSLATION_QUALITY_MODEL = "gpt-5.6-terra"

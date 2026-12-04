@@ -10,7 +10,7 @@ from django.test import Client
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog.models import (
     AIRun,
     Chapter,
     ContentBlock,
@@ -22,8 +22,8 @@ from almonium_book_processor.catalog.models import (
     QAWarning,
     Work,
 )
-from almonium_book_processor.catalog.purge import purge_edition
-from almonium_book_processor.catalog.spend import ai_spend
+from almonium_studio.catalog.purge import purge_edition
+from almonium_studio.catalog.spend import ai_spend
 
 SECRET = "test-shared-secret"
 
@@ -236,7 +236,7 @@ def test_a_published_edition_is_withdrawn_through_the_product_api(monkeypatch) -
         queued["edition_id"] = edition_id
         queued.update(kwargs)
 
-    monkeypatch.setattr("almonium_book_processor.catalog.views.withdraw_edition.delay", fake_delay)
+    monkeypatch.setattr("almonium_studio.catalog.views.withdraw_edition.delay", fake_delay)
 
     response = client.post(
         reverse("catalog:purge-edition", args=[edition.id]),
@@ -264,9 +264,9 @@ def test_the_withdrawal_task_tells_almonium_before_it_destroys_anything(monkeypa
         return True
 
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.withdraw_from_almonium", fake_withdraw
+        "almonium_studio.catalog.tasks.withdraw_from_almonium", fake_withdraw
     )
-    from almonium_book_processor.catalog.tasks import withdraw_edition
+    from almonium_studio.catalog.tasks import withdraw_edition
 
     withdraw_edition.run(str(edition.id), reason="copyright", notes="DMCA 12")
 
@@ -284,9 +284,9 @@ def test_a_failed_withdrawal_leaves_the_book_intact(monkeypatch) -> None:
         raise RuntimeError("Almonium withdrawal failed.")
 
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.withdraw_from_almonium", fake_withdraw
+        "almonium_studio.catalog.tasks.withdraw_from_almonium", fake_withdraw
     )
-    from almonium_book_processor.catalog.tasks import withdraw_edition
+    from almonium_studio.catalog.tasks import withdraw_edition
 
     with pytest.raises(RuntimeError):
         withdraw_edition.run(str(edition.id), reason="copyright")
@@ -296,13 +296,13 @@ def test_a_failed_withdrawal_leaves_the_book_intact(monkeypatch) -> None:
 
 
 def test_an_owner_can_delete_their_own_private_import(monkeypatch) -> None:
-    monkeypatch.setenv("ALMONIUM_BOOKS_PUBLISHER_SECRET", SECRET)
+    monkeypatch.setenv("ALMONIUM_STUDIO_PUBLISHER_SECRET", SECRET)
     edition = build_edition(visibility=Work.Visibility.PRIVATE)
     owner_id = edition.work.owner_id
 
     response = APIClient().delete(
         f"/api/v1/internal/imports/{edition.id}/?owner_id={owner_id}",
-        HTTP_X_ALMONIUM_BOOKS_SECRET=SECRET,
+        HTTP_X_ALMONIUM_STUDIO_SECRET=SECRET,
     )
 
     assert response.status_code == 204
@@ -311,12 +311,12 @@ def test_an_owner_can_delete_their_own_private_import(monkeypatch) -> None:
 
 
 def test_one_owner_cannot_delete_another_owners_import(monkeypatch) -> None:
-    monkeypatch.setenv("ALMONIUM_BOOKS_PUBLISHER_SECRET", SECRET)
+    monkeypatch.setenv("ALMONIUM_STUDIO_PUBLISHER_SECRET", SECRET)
     edition = build_edition(visibility=Work.Visibility.PRIVATE)
 
     response = APIClient().delete(
         f"/api/v1/internal/imports/{edition.id}/?owner_id={uuid.uuid4()}",
-        HTTP_X_ALMONIUM_BOOKS_SECRET=SECRET,
+        HTTP_X_ALMONIUM_STUDIO_SECRET=SECRET,
     )
 
     assert response.status_code == 404
@@ -328,10 +328,10 @@ def test_the_withdrawal_request_is_signed_like_a_publication(monkeypatch) -> Non
     import hmac
     import json
 
-    from almonium_book_processor.catalog import publication
+    from almonium_studio.catalog import publication
 
     monkeypatch.setenv("ALMONIUM_API_URL", "https://api.example.test")
-    monkeypatch.setenv("ALMONIUM_BOOKS_PUBLISHER_SECRET", SECRET)
+    monkeypatch.setenv("ALMONIUM_STUDIO_PUBLISHER_SECRET", SECRET)
     edition = build_edition(status=Edition.Status.PUBLISHED, published_book_id=uuid.uuid4())
     sent: dict = {}
 
@@ -359,11 +359,11 @@ def test_the_withdrawal_request_is_signed_like_a_publication(monkeypatch) -> Non
     assert sent["url"] == "https://api.example.test/internal/books/publications/withdrawals"
     assert sent["method"] == "POST"
     assert json.loads(sent["body"]) == {"editionSlug": edition.slug}
-    timestamp = sent["headers"]["x-almonium-books-timestamp"]
+    timestamp = sent["headers"]["x-almonium-studio-timestamp"]
     expected = hmac.new(
         SECRET.encode(), f"{timestamp}.".encode() + sent["body"], hashlib.sha256
     ).hexdigest()
-    assert sent["headers"]["x-almonium-books-signature"] == expected
+    assert sent["headers"]["x-almonium-studio-signature"] == expected
 
 
 def test_the_panel_offers_withdrawal_for_a_published_edition() -> None:
@@ -459,7 +459,7 @@ def test_a_queued_withdrawal_is_visible_before_almonium_confirms(monkeypatch) ->
     edition = build_edition(status=Edition.Status.PUBLISHED, published_book_id=uuid.uuid4())
     client, staff = staff_client("withdrawal-watcher")
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.views.withdraw_edition.delay",
+        "almonium_studio.catalog.views.withdraw_edition.delay",
         lambda *args, **kwargs: None,
     )
 
@@ -485,17 +485,17 @@ def test_a_completed_withdrawal_leaves_the_in_flight_list_for_a_tombstone(monkey
     edition = build_edition(status=Edition.Status.PUBLISHED, published_book_id=uuid.uuid4())
     client, _ = staff_client("withdrawal-finisher")
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.views.withdraw_edition.delay",
+        "almonium_studio.catalog.views.withdraw_edition.delay",
         lambda *args, **kwargs: None,
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.withdraw_from_almonium", lambda target: True
+        "almonium_studio.catalog.tasks.withdraw_from_almonium", lambda target: True
     )
     client.post(
         reverse("catalog:purge-edition", args=[edition.id]),
         {"reason": "copyright", "notes": "DMCA 12", "confirm_slug": edition.slug},
     )
-    from almonium_book_processor.catalog.tasks import withdraw_edition
+    from almonium_studio.catalog.tasks import withdraw_edition
 
     withdraw_edition.run(str(edition.id), reason="copyright", notes="DMCA 12")
 
@@ -509,10 +509,10 @@ def test_unpublishing_takes_a_book_off_almonium_and_keeps_it_here(monkeypatch) -
     edition = build_edition(status=Edition.Status.PUBLISHED, published_book_id=uuid.uuid4())
     calls: list[str] = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.withdraw_from_almonium",
+        "almonium_studio.catalog.tasks.withdraw_from_almonium",
         lambda target: calls.append(target.slug) or True,
     )
-    from almonium_book_processor.catalog.tasks import unpublish_edition
+    from almonium_studio.catalog.tasks import unpublish_edition
 
     unpublish_edition.run(str(edition.id))
 
@@ -540,7 +540,7 @@ def test_a_source_cannot_be_unpublished_under_its_published_translation(monkeypa
     )
     queued: list[str] = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.unpublish_edition.delay",
+        "almonium_studio.catalog.tasks.unpublish_edition.delay",
         lambda edition_id: queued.append(edition_id),
     )
     client = Client()

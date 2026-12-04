@@ -10,13 +10,13 @@ import pytest
 from django.core.files.base import ContentFile
 from rest_framework.test import APIClient
 
-from almonium_book_processor.ai.translation import (
+from almonium_studio.ai.translation import (
     TRANSLATION_SYSTEM_PROMPT,
     TRANSLATION_USER_TEMPLATE,
 )
-from almonium_book_processor.catalog import translation_jobs
-from almonium_book_processor.catalog.ai_translation import PROMPT_NAME, TRANSLATION_MODEL_PRICING
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog import translation_jobs
+from almonium_studio.catalog.ai_translation import PROMPT_NAME, TRANSLATION_MODEL_PRICING
+from almonium_studio.catalog.models import (
     AIRun,
     Chapter,
     ContentBlock,
@@ -26,8 +26,8 @@ from almonium_book_processor.catalog.models import (
     PromptTemplate,
     Work,
 )
-from almonium_book_processor.catalog.publication import publish_to_almonium
-from almonium_book_processor.catalog.translation_jobs import (
+from almonium_studio.catalog.publication import publish_to_almonium
+from almonium_studio.catalog.translation_jobs import (
     JobConflict,
     cancel_translation,
     continue_after_translation,
@@ -38,13 +38,13 @@ from almonium_book_processor.catalog.translation_jobs import (
 pytestmark = pytest.mark.django_db
 
 SECRET = "test-shared-secret"
-HEADERS = {"HTTP_X_ALMONIUM_BOOKS_SECRET": SECRET}
+HEADERS = {"HTTP_X_ALMONIUM_STUDIO_SECRET": SECRET}
 CHAPTER_TEXTS = (("Chapter I", "It was a dark and stormy night."), ("Chapter II", "The end."))
 
 
 @pytest.fixture(autouse=True)
 def shared_secret(monkeypatch):
-    monkeypatch.setenv("ALMONIUM_BOOKS_PUBLISHER_SECRET", SECRET)
+    monkeypatch.setenv("ALMONIUM_STUDIO_PUBLISHER_SECRET", SECRET)
 
 
 def published_canonical(*, cefr_level="B2") -> Edition:
@@ -140,11 +140,11 @@ def translation_run(edition, *, status, execution="batch", counts=None, cost="0.
 def stub_queues(monkeypatch) -> dict:
     calls: dict = {"batch": [], "inline": []}
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.prepare_translation.delay",
+        "almonium_studio.catalog.tasks.prepare_translation.delay",
         lambda *args, **kwargs: calls["batch"].append((args, kwargs)),
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.translate_edition_inline.delay",
+        "almonium_studio.catalog.tasks.translate_edition_inline.delay",
         lambda *args, **kwargs: calls["inline"].append((args, kwargs)),
     )
     return calls
@@ -389,11 +389,11 @@ def test_cancelling_stops_the_batch_and_fails_the_run_and_the_edition(monkeypatc
     run = translation_run(edition, status=AIRun.Status.SUBMITTED)
     cancelled: list[str] = []
     monkeypatch.setattr(
-        "almonium_book_processor.ai.openai_provider.OpenAIBatchProvider.__init__",
+        "almonium_studio.ai.openai_provider.OpenAIBatchProvider.__init__",
         lambda self: None,
     )
     monkeypatch.setattr(
-        "almonium_book_processor.ai.openai_provider.OpenAIBatchProvider.cancel",
+        "almonium_studio.ai.openai_provider.OpenAIBatchProvider.cancel",
         lambda self, batch_id: cancelled.append(batch_id),
     )
 
@@ -415,7 +415,7 @@ def test_a_provider_that_will_not_cancel_does_not_stop_the_cancellation(monkeypa
     edition = started_job()
     translation_run(edition, status=AIRun.Status.SUBMITTED)
     monkeypatch.setattr(
-        "almonium_book_processor.ai.openai_provider.OpenAIBatchProvider.__init__",
+        "almonium_studio.ai.openai_provider.OpenAIBatchProvider.__init__",
         lambda self: (_ for _ in ()).throw(RuntimeError("OPENAI_API_KEY is not configured")),
     )
 
@@ -465,10 +465,10 @@ class FakeTask:
 def test_an_ordered_translation_that_lands_clean_goes_out_after_its_split(monkeypatch) -> None:
     log: list = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.split_edition_sentences", FakeTask(log, "split")
+        "almonium_studio.catalog.tasks.split_edition_sentences", FakeTask(log, "split")
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.publish_edition", FakeTask(log, "publish")
+        "almonium_studio.catalog.tasks.publish_edition", FakeTask(log, "publish")
     )
     edition = started_job(status=Edition.Status.READY)
 
@@ -485,10 +485,10 @@ def test_a_translation_that_needs_review_or_was_not_ordered_only_gets_its_split(
 ) -> None:
     log: list = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.split_edition_sentences", FakeTask(log, "split")
+        "almonium_studio.catalog.tasks.split_edition_sentences", FakeTask(log, "split")
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.publish_edition", FakeTask(log, "publish")
+        "almonium_studio.catalog.tasks.publish_edition", FakeTask(log, "publish")
     )
     edition = started_job(status=status, auto_publish=auto_publish)
 
@@ -662,7 +662,7 @@ def test_the_publication_payload_names_the_edition_and_the_job_that_asked_for_it
         return {"bookId": str(uuid.uuid4())}
 
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.publication._signed_post", fake_signed_post
+        "almonium_studio.catalog.publication._signed_post", fake_signed_post
     )
 
     publish_to_almonium(edition)

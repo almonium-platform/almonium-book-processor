@@ -6,12 +6,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from almonium_book_processor.catalog.ai_translation import (
+from almonium_studio.catalog.ai_translation import (
     complete_translation_batch,
     create_parallel_translation,
     submit_translation_batch,
 )
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog.models import (
     AIRun,
     Chapter,
     ContentBlock,
@@ -69,11 +69,11 @@ def fake_provider(monkeypatch, sink: dict) -> None:
         return SimpleNamespace(id="batch_tr", status="validating", input_file_id="file_tr")
 
     monkeypatch.setattr(
-        "almonium_book_processor.ai.openai_provider.OpenAIBatchProvider.submit",
+        "almonium_studio.ai.openai_provider.OpenAIBatchProvider.submit",
         fake_submit,
     )
     monkeypatch.setattr(
-        "almonium_book_processor.ai.openai_provider.OpenAIBatchProvider.__init__",
+        "almonium_studio.ai.openai_provider.OpenAIBatchProvider.__init__",
         lambda self: None,
     )
 
@@ -135,7 +135,7 @@ def test_parallel_translation_inherits_canonical_block_groups(
     fake_provider(monkeypatch, sink)
     named: list[str] = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.metadata_translation.queue_metadata_translation",
+        "almonium_studio.catalog.metadata_translation.queue_metadata_translation",
         named.append,
     )
     ai_run = submit_translation_batch(str(edition.id), tier="quality")
@@ -186,7 +186,7 @@ def test_parallel_translation_inherits_canonical_block_groups(
         blocks["c1.p2"].attributes["translation"]["prompt_version"]
         == ai_run.prompt_template.version
     )
-    from almonium_book_processor.catalog.passage_provenance import passage_provenance
+    from almonium_studio.catalog.passage_provenance import passage_provenance
 
     provenance = passage_provenance(list(blocks.values()))[(edition.id, "c1.p2")]
     assert provenance["generation_record_scope"] == "Passage-linked"
@@ -258,7 +258,7 @@ def test_register_migration_backfills_only_recognized_machine_credits() -> None:
         translator="AI (unknown)",
     )
     migration = import_module(
-        "almonium_book_processor.catalog.migrations.0021_edition_literary_register"
+        "almonium_studio.catalog.migrations.0021_edition_literary_register"
     )
     migration.backfill_register(apps, SimpleNamespace(connection=connection))
     for index, register in enumerate(Edition.LiteraryRegister.values):
@@ -504,7 +504,7 @@ def test_failed_parallel_edition_is_retried_by_resubmitting_translation(
     client.force_login(user)
     queued = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.prepare_translation.delay",
+        "almonium_studio.catalog.tasks.prepare_translation.delay",
         lambda edition_id, tier="quality": queued.append((edition_id, tier)),
     )
 
@@ -518,7 +518,7 @@ def test_failed_parallel_edition_is_retried_by_resubmitting_translation(
 
 
 def test_interrupted_direct_run_can_restart(monkeypatch) -> None:
-    from almonium_book_processor.catalog.ai_translation import _prepare_translation_run
+    from almonium_studio.catalog.ai_translation import _prepare_translation_run
 
     source = canonical_edition()
     edition = create_parallel_translation(
@@ -552,8 +552,8 @@ def test_interrupted_direct_run_can_restart(monkeypatch) -> None:
 
 
 def test_subscription_tier_translates_through_the_given_provider_for_a_share_of_the_plan() -> None:
-    from almonium_book_processor.ai.pricing import PLAN_SHARE_OF_LIST, list_cost
-    from almonium_book_processor.catalog.ai_translation import (
+    from almonium_studio.ai.pricing import PLAN_SHARE_OF_LIST, list_cost
+    from almonium_studio.catalog.ai_translation import (
         SUBSCRIPTION_TIER,
         run_translation_inline,
     )
@@ -609,8 +609,8 @@ def test_subscription_tier_translates_through_the_given_provider_for_a_share_of_
 
 
 def test_apostrophes_inside_words_are_stored_straight() -> None:
-    from almonium_book_processor.ai.translation import straight_apostrophes
-    from almonium_book_processor.catalog.ai_translation import CODEX_TIER, run_translation_inline
+    from almonium_studio.ai.translation import straight_apostrophes
+    from almonium_studio.catalog.ai_translation import CODEX_TIER, run_translation_inline
 
     # a closing or an opening single quotation mark is not between two letters, and stays
     assert straight_apostrophes("м\u2019язів і п\u02bcять") == "м'язів і п'ять"
@@ -642,7 +642,7 @@ def test_apostrophes_inside_words_are_stored_straight() -> None:
 
 
 def test_a_chapter_that_comes_back_unusable_is_asked_for_once_more_by_itself() -> None:
-    from almonium_book_processor.catalog.ai_translation import CODEX_TIER, run_translation_inline
+    from almonium_studio.catalog.ai_translation import CODEX_TIER, run_translation_inline
 
     edition = create_parallel_translation(
         source_edition=canonical_edition(),
@@ -672,7 +672,7 @@ def test_a_chapter_that_comes_back_unusable_is_asked_for_once_more_by_itself() -
 
 
 def test_a_translation_started_again_asks_only_for_the_chapters_it_does_not_have() -> None:
-    from almonium_book_processor.catalog.ai_translation import CODEX_TIER, run_translation_inline
+    from almonium_studio.catalog.ai_translation import CODEX_TIER, run_translation_inline
 
     source = canonical_edition()
     second = Chapter.objects.create(edition=source, sequence=2, title="Chapter II")
@@ -725,7 +725,7 @@ def test_a_translation_started_again_asks_only_for_the_chapters_it_does_not_have
 
 
 def test_codex_tier_translates_with_the_codex_model_for_a_share_of_the_plan(settings) -> None:
-    from almonium_book_processor.catalog.ai_translation import CODEX_TIER, run_translation_inline
+    from almonium_studio.catalog.ai_translation import CODEX_TIER, run_translation_inline
 
     settings.CODEX_TRANSLATION_MODEL = "gpt-6-sol"
     edition = create_parallel_translation(
@@ -765,8 +765,8 @@ def test_codex_tier_translates_with_the_codex_model_for_a_share_of_the_plan(sett
 
 
 def test_plan_tiers_are_not_offered_by_the_admin() -> None:
-    from almonium_book_processor.catalog.ai_translation import PLAN_TIERS
-    from almonium_book_processor.catalog.translation_jobs import TRANSLATION_TIERS
+    from almonium_studio.catalog.ai_translation import PLAN_TIERS
+    from almonium_studio.catalog.translation_jobs import TRANSLATION_TIERS
 
     assert not set(PLAN_TIERS) & set(TRANSLATION_TIERS)
 
@@ -775,9 +775,9 @@ def test_a_plan_translation_calls_the_open_accounts_in_the_dashboards_order(monk
     """A paused account is skipped and the priority holds for translations too: on
     16 November 2026 they went to a paused Codex account while the one expiring that day idled."""
 
-    from almonium_book_processor.ai import codex_provider
-    from almonium_book_processor.catalog.ai_translation import CODEX_TIER, run_translation_inline
-    from almonium_book_processor.catalog.plan_pause import open_codex_accounts
+    from almonium_studio.ai import codex_provider
+    from almonium_studio.catalog.ai_translation import CODEX_TIER, run_translation_inline
+    from almonium_studio.catalog.plan_pause import open_codex_accounts
 
     built: list[dict] = []
 
@@ -812,8 +812,8 @@ def test_a_plan_translation_calls_the_open_accounts_in_the_dashboards_order(monk
 
 
 def test_the_quality_tier_runs_its_model_on_a_plan_where_one_serves_it(settings) -> None:
-    from almonium_book_processor.ai.pricing import PLAN_SHARE_OF_LIST, list_cost
-    from almonium_book_processor.catalog.ai_translation import (
+    from almonium_studio.ai.pricing import PLAN_SHARE_OF_LIST, list_cost
+    from almonium_studio.catalog.ai_translation import (
         run_translation_inline,
         submit_translation_batch,
     )
@@ -878,8 +878,8 @@ def test_create_parallel_translation_inherits_sources_cefr_level() -> None:
 
 
 def test_the_antigravity_tier_translates_with_the_gemini_model_the_setting_names(settings) -> None:
-    from almonium_book_processor.ai.seats import Seat
-    from almonium_book_processor.catalog.ai_translation import (
+    from almonium_studio.ai.seats import Seat
+    from almonium_studio.catalog.ai_translation import (
         ANTIGRAVITY_TIER,
         run_translation_inline,
         tier_seat,

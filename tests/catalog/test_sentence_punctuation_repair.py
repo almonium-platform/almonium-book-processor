@@ -4,7 +4,7 @@ from unittest.mock import patch
 import pytest
 from django.core.management import call_command
 
-from almonium_book_processor.catalog.models import PipelineRun
+from almonium_studio.catalog.models import PipelineRun
 from tests.catalog.test_sentence_alignment import pair  # noqa: F401
 
 pytestmark = pytest.mark.django_db
@@ -20,12 +20,12 @@ def spans(text, pieces):
 
 
 def test_sentence_splitting_folds_a_lone_mark_into_its_sentence(pair):  # noqa: F811
-    from almonium_book_processor.catalog.tasks import split_edition_sentences
+    from almonium_studio.catalog.tasks import split_edition_sentences
 
     original, _ = pair
     original.blocks.update(text="« Hello. » Again.")
     with patch(
-        "almonium_book_processor.catalog.tasks.split_sentences",
+        "almonium_studio.catalog.tasks.split_sentences",
         return_value=["«", "Hello.", "»", "Again."],
     ):
         split_edition_sentences(str(original.id))
@@ -68,7 +68,7 @@ def test_the_repair_queues_a_pair_once_when_both_editions_change(pair):  # noqa:
     for edition in pair:
         edition.blocks.update(text=text, sentences=spans(text, ["«", "Hello.", "»"]))
 
-    with patch("almonium_book_processor.catalog.sentence_alignment_queue.queue_pair") as queue:
+    with patch("almonium_studio.catalog.sentence_alignment_queue.queue_pair") as queue:
         call_command("repair_sentence_punctuation", stdout=StringIO())
 
     queue.assert_called_once_with(*pair)

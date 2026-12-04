@@ -7,14 +7,14 @@ import pytest
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog.models import (
     AIRun,
     Edition,
     ModelConfiguration,
     PromptTemplate,
     Work,
 )
-from almonium_book_processor.catalog.spend import ai_spend
+from almonium_studio.catalog.spend import ai_spend
 
 pytestmark = pytest.mark.django_db
 
@@ -134,7 +134,7 @@ def test_sums_every_run_per_purpose_and_model_inside_the_window() -> None:
 
 
 def test_internal_endpoint_needs_the_shared_token_and_an_aware_window(monkeypatch) -> None:
-    monkeypatch.setenv("ALMONIUM_BOOKS_PUBLISHER_SECRET", SECRET)
+    monkeypatch.setenv("ALMONIUM_STUDIO_PUBLISHER_SECRET", SECRET)
     target = edition()
     run(
         target, purpose="translation", model="terra", input_tokens=100, output_tokens=50, cost="0.5"
@@ -147,14 +147,14 @@ def test_internal_endpoint_needs_the_shared_token_and_an_aware_window(monkeypatc
     naive = client.get(
         "/api/v1/internal/ai-spend/",
         {"since": "2026-09-01T00:00:00"},
-        HTTP_X_ALMONIUM_BOOKS_SECRET=SECRET,
+        HTTP_X_ALMONIUM_STUDIO_SECRET=SECRET,
     )
     assert naive.status_code == 400
 
     response = client.get(
         "/api/v1/internal/ai-spend/",
         {"since": since},
-        HTTP_X_ALMONIUM_BOOKS_SECRET=SECRET,
+        HTTP_X_ALMONIUM_STUDIO_SECRET=SECRET,
     )
     assert response.status_code == 200
     assert response.json()["since"] == since

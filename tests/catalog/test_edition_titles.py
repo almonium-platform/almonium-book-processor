@@ -9,8 +9,8 @@ from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
-from almonium_book_processor.catalog.models import Edition, PipelineRun, Work
-from almonium_book_processor.catalog.tasks import publication_input_hash, publication_stale
+from almonium_studio.catalog.models import Edition, PipelineRun, Work
+from almonium_studio.catalog.tasks import publication_input_hash, publication_stale
 
 pytestmark = pytest.mark.django_db
 
@@ -119,7 +119,7 @@ def test_the_migration_takes_the_level_out_of_titles_and_localises_the_ukrainian
         language="uk",
         edition_type=Edition.EditionType.MACHINE_TRANSLATION,
     )
-    migration = import_module("almonium_book_processor.catalog.migrations.0028_level_out_of_titles")
+    migration = import_module("almonium_studio.catalog.migrations.0028_level_out_of_titles")
 
     migration.strip_levels_and_localise(apps, None)
 
@@ -150,10 +150,10 @@ def test_the_page_offers_to_update_almonium_and_the_view_queues_it(
     _published(original)
     queued: list[str] = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.views.publish_edition.delay", queued.append
+        "almonium_studio.catalog.views.publish_edition.delay", queued.append
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.views.publication_blocker", lambda edition: ""
+        "almonium_studio.catalog.views.publication_blocker", lambda edition: ""
     )
     url = reverse("catalog:edition-detail", args=[original.id])
     assert "Update in Almonium" not in client.get(url).content.decode()
@@ -176,10 +176,10 @@ def test_confirming_metadata_on_a_published_edition_updates_almonium(
     _published(ukrainian)
     queued: list[str] = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.views.publish_edition.delay", queued.append
+        "almonium_studio.catalog.views.publish_edition.delay", queued.append
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.views.publication_blocker", lambda edition: ""
+        "almonium_studio.catalog.views.publication_blocker", lambda edition: ""
     )
     form = client.get(reverse("catalog:edition-detail", args=[ukrainian.id])).context[
         "metadata_form"

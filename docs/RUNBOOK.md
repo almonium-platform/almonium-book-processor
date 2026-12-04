@@ -42,7 +42,7 @@ here. The laptop and production each show their own.
   for the key itself. Press Run after topping it up.
 - The key is encrypted under a key derived from this environment's
   `SECRET_KEY` and never shown again. To read one back:
-  `python manage.py shell -c "from almonium_book_processor.catalog import api_keys; print(api_keys.environment('claude-code', 'key-<name>'))"`
+  `python manage.py shell -c "from almonium_studio.catalog import api_keys; print(api_keys.environment('claude-code', 'key-<name>'))"`
   on that environment. If `SECRET_KEY` changes, stored keys cannot be read:
   remove them and add them again.
 - **A broken entry is mended by the machine that wrote it, by itself.** A
@@ -64,7 +64,7 @@ here. The laptop and production each show their own.
   3 December 2026 and reach every machine with the sync.
 - **Single questions have their own lane where `ASK_QUEUE` is set.**
   Production sets `ASK_QUEUE=asks` and runs the container
-  `almonium_books_asks_prod_<slot>` for it: one process when idle, up to four
+  `almonium_studio_asks_prod_<slot>` for it: one process when idle, up to four
   as questions queue, 4 GB at most (infra's `app-compose.yaml.j2`; the cap is
   `--autoscale=4,1`). A book job on `plans` no longer delays a dictionary
   word. The switches of "AI on this machine" govern both lanes.
@@ -120,7 +120,7 @@ Level adaptation can run on one of the owner's plans instead of the API: set
   pause set by hand is never lifted by a reset.
 - **Pausing and resuming the plans.** When the plans' allowances are used up,
   stop the workers taking steps rather than stopping the workers:
-  `celery -A almonium_book_processor.config control cancel_consumer plans
+  `celery -A almonium_studio.config control cancel_consumer plans
   --destination plans-main@yoga,plans-second@yoga` (from `plan-env`), and
   `add_consumer` to resume. Steps wait in the queue, the janitor leaves the
   silent jobs alone, and nothing is paid. A refused call makes the book wait:
@@ -213,7 +213,7 @@ Level adaptation can run on one of the owner's plans instead of the API: set
 - **The factory** (`catalog/factory.py`) is a second timer `install` puts on
   the host, every fifteen minutes: `manage.py factory_tick`. A tick tells
   Almonium how every book under way is getting on (the signed internal
-  surface, `ALMONIUM_API_URL` + `ALMONIUM_BOOKS_PUBLISHER_SECRET`), and if
+  surface, `ALMONIUM_API_URL` + `ALMONIUM_STUDIO_PUBLISHER_SECRET`), and if
   fewer than `FACTORY_MAX_PRODUCTIONS` books are between download and
   promotion and every plan has more than `FACTORY_RESERVE_PERCENT` of its
   week left, asks Almonium for the wanted queue, reserves the first row with

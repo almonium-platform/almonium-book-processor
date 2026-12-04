@@ -5,7 +5,7 @@ from __future__ import annotations
 import io
 import zipfile
 
-from almonium_book_processor.ingest.epub_cover import find_cover, has_cover
+from almonium_studio.ingest.epub_cover import find_cover, has_cover
 
 CONTAINER = (
     '<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'

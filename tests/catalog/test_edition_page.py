@@ -4,8 +4,8 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
-from almonium_book_processor.catalog.edition_page import next_step, review_groups
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog.edition_page import next_step, review_groups
+from almonium_studio.catalog.models import (
     Chapter,
     ContentBlock,
     Edition,
@@ -13,7 +13,7 @@ from almonium_book_processor.catalog.models import (
     QAWarning,
     Work,
 )
-from almonium_book_processor.catalog.review_items import review_items
+from almonium_studio.catalog.review_items import review_items
 
 pytestmark = pytest.mark.django_db
 

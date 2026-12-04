@@ -13,9 +13,9 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from almonium_book_processor.catalog import source_download, tasks
-from almonium_book_processor.catalog.models import Edition, SourceDownload, Work
-from almonium_book_processor.catalog.source_download import (
+from almonium_studio.catalog import source_download, tasks
+from almonium_studio.catalog.models import Edition, SourceDownload, Work
+from almonium_studio.catalog.source_download import (
     MAX_BYTES,
     USER_AGENT,
     DownloadRefused,
@@ -25,7 +25,7 @@ from almonium_book_processor.catalog.source_download import (
 pytestmark = pytest.mark.django_db
 
 SECRET = "test-shared-secret"
-HEADERS = {"HTTP_X_ALMONIUM_BOOKS_SECRET": SECRET}
+HEADERS = {"HTTP_X_ALMONIUM_STUDIO_SECRET": SECRET}
 ENDPOINT = "/api/v1/internal/source-ingests/"
 GUTENBERG_EPUB = "https://www.gutenberg.org/ebooks/84.epub3.images"
 GUTENBERG_CACHE = "https://www.gutenberg.org/cache/epub/84/pg84-images-3.epub"
@@ -36,7 +36,7 @@ EPUB_BYTES = b"PK\x03\x04" + b"epub body" * 3_000
 
 @pytest.fixture(autouse=True)
 def shared_secret(monkeypatch, settings, tmp_path):
-    monkeypatch.setenv("ALMONIUM_BOOKS_PUBLISHER_SECRET", SECRET)
+    monkeypatch.setenv("ALMONIUM_STUDIO_PUBLISHER_SECRET", SECRET)
     settings.MEDIA_ROOT = tmp_path
 
 
@@ -689,7 +689,7 @@ def test_a_text_with_no_paragraphs_gives_way_to_the_next(
     edition = create(fallbacks=[FALLBACK])
     reported = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.source_shape.report_shape",
+        "almonium_studio.catalog.source_shape.report_shape",
         lambda url, verdict: reported.append((url, verdict)),
     )
     fake_web(
@@ -714,7 +714,7 @@ def test_a_text_with_no_paragraphs_and_no_other_fails_with_the_reason(
 ) -> None:
     edition = create()
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.source_shape.report_shape", lambda url, verdict: None
+        "almonium_studio.catalog.source_shape.report_shape", lambda url, verdict: None
     )
     fake_web(monkeypatch, {GUTENBERG_EPUB: FakeResponse(_wrapped_epub(tmp_path))})
 
@@ -822,7 +822,7 @@ def test_a_text_nobody_waited_for_still_needs_its_level(monkeypatch, queued) -> 
 
 
 def test_almonium_is_told_the_level_is_provisional_until_one_is_judged(monkeypatch, queued) -> None:
-    from almonium_book_processor.catalog import publication
+    from almonium_studio.catalog import publication
 
     edition = arrived()
     posted: list[dict] = []
@@ -882,7 +882,7 @@ def test_the_next_live_request_clears_the_tries_that_never_got_a_text(
 
     from django.utils import timezone
 
-    from almonium_book_processor.catalog.services import ABANDONED_LIVE_INGEST_AGE
+    from almonium_studio.catalog.services import ABANDONED_LIVE_INGEST_AGE
 
     def failed(live: bool, age: timedelta) -> Edition:
         edition = create(live=live)

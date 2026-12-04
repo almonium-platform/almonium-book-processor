@@ -85,7 +85,7 @@ server would have to reach the laptop, and production writes its own rows into t
 | Backups of the laptop, the server's dumps deduplicated, the dashboard panel | done, 3 December 2026 |
 | Sync paused | done, 3 December 2026 |
 | `prune_artifacts`, run on the laptop: 398,898 rows, 1.47 GB of payload; the table from 4.0 to 1.6 GB, the database from 9.1 to 6.7 GB; 140 sampled reader responses identical before and after | done, 3 December 2026 |
-| Staging's book processor removed; staging's backend reads production's | owner's decision, 3 December 2026; the infra side with the backend URL |
+| Staging's studio removed; staging's backend reads production's | owner's decision, 3 December 2026; the infra side with the backend URL |
 | The same prune on production, after its next deploy | to do |
 | Alignments by chapter, reader copy apart | to do; a migration with a destructive rebuild (pre-launch) |
 | The sync rebuilt on named pieces, and turned back on | to do |

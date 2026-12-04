@@ -22,5 +22,5 @@ done < .env
 # The stack's database, broker and the Almonium backend as the host reaches them, not by the
 # names only a container resolves (the rights check asks the backend before a book is made).
 export ALMONIUM_API_URL="${ALMONIUM_API_URL//host.docker.internal/localhost}"
-export DATABASE_URL="postgresql://almonium_books:almonium_books@localhost:5433/almonium_books"
-export CELERY_BROKER_URL="amqp://almonium_books:almonium_books@localhost:5673/almonium_books"
+export DATABASE_URL="postgresql://almonium_studio:almonium_studio@localhost:5433/almonium_studio"
+export CELERY_BROKER_URL="amqp://almonium_studio:almonium_studio@localhost:5673/almonium_studio"

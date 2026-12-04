@@ -7,11 +7,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from almonium_book_processor.catalog.ai_alignment import (
+from almonium_studio.catalog.ai_alignment import (
     complete_alignment_batch,
     submit_alignment_batch,
 )
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog.models import (
     AIRun,
     AlignmentGroupReview,
     BlockAlignment,
@@ -98,11 +98,11 @@ def test_submit_and_complete_alignment_batch(monkeypatch) -> None:
         return SimpleNamespace(id="batch_test", status="validating", input_file_id="file_test")
 
     monkeypatch.setattr(
-        "almonium_book_processor.ai.openai_provider.OpenAIBatchProvider.submit",
+        "almonium_studio.ai.openai_provider.OpenAIBatchProvider.submit",
         fake_submit,
     )
     monkeypatch.setattr(
-        "almonium_book_processor.ai.openai_provider.OpenAIBatchProvider.__init__",
+        "almonium_studio.ai.openai_provider.OpenAIBatchProvider.__init__",
         lambda self: None,
     )
 
@@ -177,11 +177,11 @@ def test_invalid_primary_output_is_escalated_without_failing_batch(monkeypatch) 
         )
 
     monkeypatch.setattr(
-        "almonium_book_processor.ai.openai_provider.OpenAIBatchProvider.submit",
+        "almonium_studio.ai.openai_provider.OpenAIBatchProvider.submit",
         fake_submit,
     )
     monkeypatch.setattr(
-        "almonium_book_processor.ai.openai_provider.OpenAIBatchProvider.__init__",
+        "almonium_studio.ai.openai_provider.OpenAIBatchProvider.__init__",
         lambda self: None,
     )
     ai_run = submit_alignment_batch(str(target.id))
@@ -276,10 +276,10 @@ def test_on_a_plan_the_requests_are_answered_directly_with_no_batch(settings, mo
 
     seats = []
     monkeypatch.setattr(
-        "almonium_book_processor.ai.gateway.provider", lambda seat: seats.append(seat) or Plan()
+        "almonium_studio.ai.gateway.provider", lambda seat: seats.append(seat) or Plan()
     )
     monkeypatch.setattr(
-        "almonium_book_processor.ai.openai_provider.OpenAIBatchProvider.submit",
+        "almonium_studio.ai.openai_provider.OpenAIBatchProvider.submit",
         lambda *args, **kwargs: pytest.fail("a plan has no Batch service"),
     )
 
@@ -301,7 +301,7 @@ def test_on_a_plan_the_requests_are_answered_directly_with_no_batch(settings, mo
 def test_a_plan_run_stopped_by_a_used_up_allowance_resumes_without_paying_twice(
     settings, monkeypatch
 ):
-    from almonium_book_processor.ai.cli_calls import AllowanceUsedUp
+    from almonium_studio.ai.cli_calls import AllowanceUsedUp
 
     target, source_block, target_block = aligned_edition()
     settings.AI_PLANS = "codex"
@@ -317,7 +317,7 @@ def test_a_plan_run_stopped_by_a_used_up_allowance_resumes_without_paying_twice(
                 "output": [{"type": "message", "content": [{"type": "output_text", "text": text}]}]
             }
 
-    monkeypatch.setattr("almonium_book_processor.ai.gateway.provider", lambda seat: Plan())
+    monkeypatch.setattr("almonium_studio.ai.gateway.provider", lambda seat: Plan())
 
     with pytest.raises(AllowanceUsedUp):
         submit_alignment_batch(str(target.id))

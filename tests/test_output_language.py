@@ -1,12 +1,12 @@
 import pytest
 
-from almonium_book_processor.ai.output_language import (
+from almonium_studio.ai.output_language import (
     OutputLanguageError,
     _identifier,
     validate_output_language,
     validate_rewritten_language,
 )
-from almonium_book_processor.languages import LANGUAGE_CODES
+from almonium_studio.languages import LANGUAGE_CODES
 
 UK = "Молодий науковець створює живу істоту й покидає її. Він боїться наслідків свого вчинку."
 EN = "A young scientist creates a living being and abandons it. He fears the consequences."
@@ -147,7 +147,7 @@ def test_one_short_correction_in_a_romance_language_is_not_judged_alone():
 def test_riksmaal_read_as_danish_passes_for_a_norwegian_book(monkeypatch):
     # Undset's Jenny (1911) was refused at "detected da, confidence 0.907": the detectors read
     # Riksmål as Danish, which for a Norwegian book of that day is the same written language.
-    from almonium_book_processor.ai import output_language
+    from almonium_studio.ai import output_language
 
     monkeypatch.setattr(output_language, "_classify", lambda text, expected: ("da", 0.907))
     validate_output_language(
@@ -162,7 +162,7 @@ def test_riksmaal_read_as_danish_passes_for_a_norwegian_book(monkeypatch):
 def test_danish_prose_split_between_danish_and_norwegian_passes_for_a_danish_book(monkeypatch):
     # Ved Vejen's B2 was refused at "detected da, confidence 0.547": the detectors split Danish
     # between da and no, so for either language of that pair the split is not a doubt.
-    from almonium_book_processor.ai import output_language
+    from almonium_studio.ai import output_language
 
     monkeypatch.setattr(output_language, "_classify", lambda text, expected: ("da", 0.547))
     validate_output_language(["Hun gik langsomt op ad vejen i den stille formiddag."], "da")

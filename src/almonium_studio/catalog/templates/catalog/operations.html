@@ -1,0 +1,117 @@
+{% extends "catalog/base.html" %}
+{% block title %}Operations · Almonium Studio{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">Book pipeline</p>
+    <h1>Operations</h1>
+    <p class="muted">Every step a book takes and every model call it makes, newest first. A line with no end yet is running now. "% wk" is an estimate of the plan's week, not a meter reading. A call names its account once it has answered. A call a plan turned away for its allowance is counted above the list, not listed.</p>
+  </div>
+</div>
+
+<div {% if live_url %}data-live="{{ live_url }}" data-live-fingerprint="{{ fingerprint }}"{% endif %}>
+  <p class="ops-now">
+    <strong>{{ running }} running now</strong>{% for plan in last_hour %}<span>{{ plan.plan }} last hour: {{ plan.calls }} calls, about {{ plan.share }} of a week</span>{% endfor %}
+  </p>
+  {% for plan in waiting %}
+  <p class="ops-waiting" title="A call the plan's allowance or your monthly cap turned away is not listed below: nothing was asked and nothing paid. The books wait and ask again by themselves.">
+    <strong>{{ plan.plan }} is refusing</strong>
+    <span>{{ plan.requests }} request{{ plan.requests|pluralize }} of {{ plan.books }} book{{ plan.books|pluralize }} waiting for its allowance</span>
+    <span>turned away {{ plan.refusals }} time{{ plan.refusals|pluralize }} in the last hour, last at {{ plan.latest|date:"H:i" }}</span>
+    <span>nothing paid</span>
+  </p>
+  {% endfor %}
+
+  <nav class="ops-filters" aria-label="Show">
+    {% for filter in filters %}
+      <a href="?{% if filter.key %}show={{ filter.key }}{% endif %}{% if work %}{% if filter.key %}&amp;{% endif %}book={{ work }}{% endif %}" {% if filter.on %}class="is-on" aria-current="true"{% endif %}>{{ filter.label }}</a>
+    {% endfor %}
+    {% if work %}<a class="ops-book-filter" href="?{% if chosen %}show={{ chosen }}{% endif %}">{{ book|default:"This book" }} ×</a>{% endif %}
+  </nav>
+
+  {% if chosen == "entries" %}
+  <section class="ops-entries">
+    <h2 class="ops-day">Writers</h2>
+    {% include "catalog/_entry_writers.html" with back="operations" %}
+
+    {% if not entries %}
+      <p class="muted ops-empty">No dictionary status here. The machine that writes entries sums them with the backend's <code>scripts/lexicon_research/lexicon_status.py</code> (the timer <code>almonium-lexicon-status.timer</code> runs it) and this page reads the file named in <code>LEXICON_STATUS_FILE</code>.</p>
+    {% else %}
+      <p class="muted">Prompt v4 entries, summed {{ entries.built_at|date:"j F H:i" }}{% if entries.stale %} <strong class="ops-error">— stale: the timer that writes this has stopped</strong>{% endif %}. Faults are the free checks of <code>check_v4.py</code>; an entry can have several. "Queue left" counts words of the {{ entries.queue }} lists no writer has tried; "to mend" counts words with only a v3 entry.</p>
+      <p class="ops-now"><strong>{{ entries.totals.entries }} entries</strong><span>{{ entries.totals.last_day }} in the last day</span><span>{{ entries.totals.rejected }} rejected</span><span>{{ entries.totals.queue_left }} queued words left</span><span>{{ entries.totals.to_mend }} to mend</span>{% if entries.totals.failed %}<span class="ops-error">{{ entries.totals.failed }} unusable answers in out/failed</span>{% endif %}</p>
+
+      <h2 class="ops-day">By language</h2>
+      <table class="ops-table">
+        <thead><tr><th>Language</th><th>Entries</th><th>Last day</th><th>Rejected</th><th>Senses per lexeme</th><th>Written by</th><th>With a fault</th><th>Queue left</th><th>To mend</th></tr></thead>
+        <tbody>
+          {% for row in entries.languages %}
+            <tr>
+              <th scope="row">{{ row.name }}</th>
+              <td>{{ row.entries }}</td>
+              <td>{{ row.last_day }}</td>
+              <td>{{ row.rejected }}</td>
+              <td>{{ row.senses_per_lexeme|default:"–" }}</td>
+              <td>{% for w in row.by_writer %}{{ w.writer }} {{ w.count }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td>
+              <td title="{% for f in row.faults %}{{ f.name }}: {{ f.count }}{% if not forloop.last %}; {% endif %}{% endfor %}">{{ row.fault_share }}{% for f in row.faults|slice:":2" %}<br><small>{{ f.name }} {{ f.share }}</small>{% endfor %}</td>
+              <td>{{ row.queue_left }} <small>of {{ row.queue }} ({{ row.queue_done }} done)</small></td>
+              <td>{{ row.to_mend }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      <h2 class="ops-day">By writer</h2>
+      <table class="ops-table">
+        <thead><tr><th>Writer</th><th>Model</th><th>Effort</th><th>Prompt</th><th>Schema</th><th>Entries</th><th>Rejected</th><th>List $ per entry</th><th>Output tokens</th><th>Wrote</th></tr></thead>
+        <tbody>
+          {% for w in entries.writers %}
+            <tr>
+              <th scope="row" title="{{ w.writer }}">{{ w.label }}</th>
+              <td>{{ w.model|default:"–" }}</td>
+              <td>{{ w.effort|default:"–" }}</td>
+              <td>{{ w.prompt_version|default:"–" }}</td>
+              <td>{{ w.schema_version|default:"–" }}</td>
+              <td>{{ w.entries }}</td>
+              <td>{{ w.rejected }}</td>
+              <td>{% if w.list_usd_per_entry %}${{ w.list_usd_per_entry }}{% else %}–{% endif %}</td>
+              <td>{{ w.output_tokens_per_entry|default:"–" }}</td>
+              <td>{{ w.first|date:"j M" }} – {{ w.last|date:"j M H:i" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  </section>
+  {% else %}
+  <section class="ops-list">
+    {% for line in lines %}
+      {% if line.new_day %}<h2 class="ops-day">{{ line.new_day|date:"l j F" }}</h2>{% endif %}
+      <div class="ops-row ops-{{ line.kind }}{% if line.running %} is-running{% endif %}{% if line.failed %} is-failed{% endif %}">
+        <time datetime="{{ line.at|date:'c' }}">{{ line.at|date:"H:i:s" }}</time>
+        <span class="ops-what">
+          {% if line.running %}<span class="ops-pulse" aria-hidden="true"></span>{% endif %}{{ line.text }}{% if line.chapter %} <small>{{ line.chapter }}</small>{% endif %}
+          {% if line.failed and line.error %}<small class="ops-error">{{ line.error }}</small>{% endif %}
+        </span>
+        <span class="ops-book">
+          {% if line.work_id %}<a href="?{% if chosen %}show={{ chosen }}&amp;{% endif %}book={{ line.work_id }}" title="Only this book">{{ line.book }}</a>{% else %}{{ line.book }}{% endif %}{% if line.level %} <span class="ops-level">{{ line.level }}</span>{% endif %}
+        </span>
+        {% if line.kind == "call" %}
+          <span class="ops-who ops-plan-{{ line.provider }}">{{ line.model }}{% if line.account %} · {{ line.account }}{% endif %}</span>
+          <span class="ops-took">
+            {% if line.running %}running {{ line.took }}{% elif line.failed %}failed after {{ line.took }}{% elif line.ended %}{{ line.took }}{% else %}<span title="This call never recorded an end; its worker probably stopped.">no end recorded</span>{% endif %}
+          </span>
+          <span class="ops-used"{% if line.used_note %} title="{{ line.used_note }}"{% endif %}>{% if line.used %}{{ line.used }}{% if line.provider != "openai" %} wk{% endif %}{% endif %}</span>
+        {% endif %}
+      </div>
+    {% empty %}
+      <p class="muted ops-empty">Nothing to show here{% if chosen == "live" %}: no call is running right now{% endif %}.</p>
+    {% endfor %}
+  </section>
+
+  {% endif %}
+
+  {% if older %}
+    <p class="ops-older"><a class="button secondary" href="?{% if chosen %}show={{ chosen }}&amp;{% endif %}{% if work %}book={{ work }}&amp;{% endif %}before={{ older|urlencode }}">Older</a></p>
+  {% endif %}
+</div>
+{% endblock %}

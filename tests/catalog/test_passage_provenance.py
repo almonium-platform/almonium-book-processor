@@ -2,8 +2,8 @@ import hashlib
 
 import pytest
 
-from almonium_book_processor.catalog.models import ContentBlockRevision
-from almonium_book_processor.catalog.passage_provenance import passage_provenance
+from almonium_studio.catalog.models import ContentBlockRevision
+from almonium_studio.catalog.passage_provenance import passage_provenance
 from tests.catalog.test_sentence_alignment import pair  # noqa: F401
 
 pytestmark = pytest.mark.django_db

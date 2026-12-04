@@ -8,16 +8,16 @@ from importlib import import_module
 import pytest
 from django.apps import apps
 
-from almonium_book_processor.catalog.models import Chapter, ContentBlock, Edition, PipelineRun, Work
-from almonium_book_processor.catalog.parallel_content import inherited_pairs
-from almonium_book_processor.catalog.services import persist_artifact
-from almonium_book_processor.models import (
+from almonium_studio.catalog.models import Chapter, ContentBlock, Edition, PipelineRun, Work
+from almonium_studio.catalog.parallel_content import inherited_pairs
+from almonium_studio.catalog.services import persist_artifact
+from almonium_studio.models import (
     BlockType,
     BookArtifact,
     EditionMetadata,
     SourceMetadata,
 )
-from almonium_book_processor.models import (
+from almonium_studio.models import (
     ContentBlock as ArtifactBlock,
 )
 
@@ -134,7 +134,7 @@ def test_normalization_leaves_a_standalone_edition_ungrouped() -> None:
 
 def test_repair_seeds_a_missed_canonical_and_carries_groups_down_its_subtree() -> None:
     migration = import_module(
-        "almonium_book_processor.catalog.migrations.0033_seed_canonical_groups_after_backfill"
+        "almonium_studio.catalog.migrations.0033_seed_canonical_groups_after_backfill"
     )
     canonical = original()
     persist_artifact(canonical, artifact_for(canonical, ["c1.p1", "c1.p2"]), run_for(canonical))

@@ -8,9 +8,9 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
-from almonium_book_processor.catalog import plan_pause
-from almonium_book_processor.catalog.models import PlanAccountPause, PlanMeterReading, PlanWorker
-from almonium_book_processor.catalog.plan_meters import plan_meters
+from almonium_studio.catalog import plan_pause
+from almonium_studio.catalog.models import PlanAccountPause, PlanMeterReading, PlanWorker
+from almonium_studio.catalog.plan_meters import plan_meters
 
 pytestmark = pytest.mark.django_db
 
@@ -28,7 +28,7 @@ def control(monkeypatch):
         def add_consumer(self, queue, destination):
             told.append(("go", tuple(destination)))
 
-    monkeypatch.setattr("almonium_book_processor.config.celery.app.control", Control())
+    monkeypatch.setattr("almonium_studio.config.celery.app.control", Control())
     return told
 
 
@@ -150,7 +150,7 @@ def test_no_limit_never_pauses_and_a_manual_pause_keeps_its_note(control, worker
 
 
 def test_the_limit_is_saved_from_the_row_and_cleared_when_empty(client, control, workers):
-    from almonium_book_processor.catalog.models import PlanAccount
+    from almonium_studio.catalog.models import PlanAccount
 
     client.force_login(get_user_model().objects.create_user(username="staff", is_staff=True))
     PlanMeterReading.objects.create(provider="codex", account=".codex-2", week_percent=52)
@@ -221,7 +221,7 @@ def test_a_session_run_on_past_its_limit_keeps_running(control, workers):
 
 
 def test_the_session_limit_is_saved_and_shown_in_the_ai_panel(client, control, workers):
-    from almonium_book_processor.catalog.models import PlanAccount
+    from almonium_studio.catalog.models import PlanAccount
 
     client.force_login(get_user_model().objects.create_user(username="staff", is_staff=True))
     PlanMeterReading.objects.create(
@@ -290,7 +290,7 @@ def test_calls_spend_the_account_put_first_on_the_dashboard(settings):
 
 
 def test_a_balanced_plan_calls_the_account_with_the_least_of_its_week_used(settings):
-    from almonium_book_processor.catalog.models import PlanRouting
+    from almonium_studio.catalog.models import PlanRouting
 
     settings.CODEX_HOMES = ["/home/ok/.codex", "/home/ok/.codex-2", "/home/ok/.codex-3"]
     PlanMeterReading.objects.create(provider="codex", account=".codex", week_percent=60)
@@ -309,7 +309,7 @@ def test_a_balanced_plan_calls_the_account_with_the_least_of_its_week_used(setti
 
 
 def test_the_dashboard_sets_the_mode_and_the_first_account(client, control, workers):
-    from almonium_book_processor.catalog.models import PlanAccount, PlanRouting
+    from almonium_studio.catalog.models import PlanAccount, PlanRouting
 
     for account, used in ((".claude", 18), (".claude-2", 4)):
         PlanMeterReading.objects.create(provider="claude-code", account=account, week_percent=used)
@@ -336,8 +336,8 @@ def test_the_dashboard_sets_the_mode_and_the_first_account(client, control, work
 def test_archiving_an_account_hides_it_stops_routing_and_allows_restore(
     client, control, workers, settings
 ):
-    from almonium_book_processor.catalog.models import PlanAccount
-    from almonium_book_processor.catalog.plan_meters import archived_plan_meters, plan_routing
+    from almonium_studio.catalog.models import PlanAccount
+    from almonium_studio.catalog.plan_meters import archived_plan_meters, plan_routing
 
     settings.CLAUDE_CONFIG_DIRS = ["/home/ok/.claude", "/home/ok/.claude-2"]
     PlanMeterReading.objects.create(provider="claude-code", account=".claude", week_percent=18)
@@ -386,7 +386,7 @@ def test_archiving_an_account_hides_it_stops_routing_and_allows_restore(
 def test_plan_meter_command_skips_archived_accounts(monkeypatch, settings):
     from django.core.management import call_command
 
-    from almonium_book_processor.catalog.models import PlanAccount
+    from almonium_studio.catalog.models import PlanAccount
 
     settings.CODEX_HOMES = []
     settings.CLAUDE_CONFIG_DIRS = ["/home/ok/.claude", "/home/ok/.claude-2"]
@@ -399,19 +399,19 @@ def test_plan_meter_command_skips_archived_accounts(monkeypatch, settings):
         return {"week_percent": 12, "session_percent": 5}
 
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.management.commands.plan_meter.codex_meter",
+        "almonium_studio.catalog.management.commands.plan_meter.codex_meter",
         lambda **_kwargs: None,
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.management.commands.plan_meter.claude_meter",
+        "almonium_studio.catalog.management.commands.plan_meter.claude_meter",
         fake_claude_meter,
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.management.commands.plan_meter.claude_account",
+        "almonium_studio.catalog.management.commands.plan_meter.claude_account",
         lambda **_kwargs: {},
     )
     monkeypatch.setattr(
-        "almonium_book_processor.ai.elevenlabs_meter.elevenlabs_api_key",
+        "almonium_studio.ai.elevenlabs_meter.elevenlabs_api_key",
         lambda: "",
     )
 

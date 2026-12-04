@@ -4,7 +4,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog.models import (
     Chapter,
     ContentBlock,
     ContentBlockRevision,
@@ -14,12 +14,12 @@ from almonium_book_processor.catalog.models import (
     TextQualityFinding,
     Work,
 )
-from almonium_book_processor.catalog.tasks import (
+from almonium_studio.catalog.tasks import (
     align_edition_to_source,
     analyze_edition_source_quality,
     refresh_edition_after_revision,
 )
-from almonium_book_processor.processing.source_qa import SourceQAFinding
+from almonium_studio.processing.source_qa import SourceQAFinding
 
 pytestmark = pytest.mark.django_db
 
@@ -71,11 +71,11 @@ def finding_for(block: ContentBlock) -> SourceQAFinding:
 def test_source_qa_task_persists_artifact_and_reviewable_finding(client, monkeypatch) -> None:
     edition, block = edition_with_split_word()
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.importlib.metadata.version",
+        "almonium_studio.catalog.tasks.importlib.metadata.version",
         lambda package: "test",
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.analyze_source_quality",
+        "almonium_studio.catalog.tasks.analyze_source_quality",
         lambda blocks, language: [finding_for(block)],
     )
 
@@ -115,11 +115,11 @@ def test_existing_edition_can_queue_lexical_and_source_qa_from_page(client, monk
     client.force_login(user)
     queued = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.analyze_edition_lexicon.delay",
+        "almonium_studio.catalog.tasks.analyze_edition_lexicon.delay",
         lambda edition_id: queued.append(("lexical", edition_id)),
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.analyze_edition_source_quality.delay",
+        "almonium_studio.catalog.tasks.analyze_edition_source_quality.delay",
         lambda edition_id: queued.append(("source_qa", edition_id)),
     )
 
@@ -172,7 +172,7 @@ def test_staff_can_edit_and_apply_source_finding_with_audit(
     client.force_login(user)
     queued = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.refresh_edition_after_revision.delay",
+        "almonium_studio.catalog.tasks.refresh_edition_after_revision.delay",
         queued.append,
     )
 
@@ -268,7 +268,7 @@ def test_a_whole_block_finding_offers_removal_and_the_block_goes(
     client.force_login(user)
     queued: list[str] = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.refresh_edition_after_revision.delay",
+        "almonium_studio.catalog.tasks.refresh_edition_after_revision.delay",
         queued.append,
     )
 
@@ -400,7 +400,7 @@ def test_staff_can_bulk_approve_high_confidence_detached_initials(
     client.force_login(user)
     queued = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.refresh_edition_after_revision.delay",
+        "almonium_studio.catalog.tasks.refresh_edition_after_revision.delay",
         queued.append,
     )
 
@@ -448,18 +448,18 @@ def test_revision_refresh_leaves_inferred_alignment_alone(monkeypatch) -> None:
         source_sha256="7" * 64,
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.split_edition_sentences.run", lambda edition_id: None
+        "almonium_studio.catalog.tasks.split_edition_sentences.run", lambda edition_id: None
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.analyze_edition_lexicon.run", lambda edition_id: None
+        "almonium_studio.catalog.tasks.analyze_edition_lexicon.run", lambda edition_id: None
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.analyze_edition_source_quality.run",
+        "almonium_studio.catalog.tasks.analyze_edition_source_quality.run",
         lambda edition_id: None,
     )
     aligned = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.align_edition_to_source.run", aligned.append
+        "almonium_studio.catalog.tasks.align_edition_to_source.run", aligned.append
     )
 
     refresh_edition_after_revision.run(str(source.id))
@@ -489,11 +489,11 @@ def test_alignment_is_versioned_by_normalized_content(monkeypatch) -> None:
         text="Il marcha au loin.",
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.split_sentences",
+        "almonium_studio.catalog.tasks.split_sentences",
         lambda text, language: [text],
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.embed_texts",
+        "almonium_studio.catalog.tasks.embed_texts",
         lambda texts: [[1.0, 0.0] for _ in texts],
     )
 
@@ -526,7 +526,7 @@ def test_staff_can_queue_alignment_rebuild_from_edition_page(client, monkeypatch
     client.force_login(user)
     queued = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.align_edition_to_source.delay",
+        "almonium_studio.catalog.tasks.align_edition_to_source.delay",
         queued.append,
     )
 
@@ -541,11 +541,11 @@ def test_staff_can_queue_alignment_rebuild_from_edition_page(client, monkeypatch
 def test_a_source_rescan_leaves_review_findings_open(monkeypatch) -> None:
     edition, block = edition_with_split_word()
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.importlib.metadata.version",
+        "almonium_studio.catalog.tasks.importlib.metadata.version",
         lambda package: "test",
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.analyze_source_quality",
+        "almonium_studio.catalog.tasks.analyze_source_quality",
         lambda blocks, language: [],
     )
     review_finding = TextQualityFinding.objects.create(

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from almonium_book_processor.ai.claude_code_provider import ClaudeCodeProvider
+from almonium_studio.ai.claude_code_provider import ClaudeCodeProvider
 
 BODY = {
     "model": "ignored-by-the-cli-provider",
@@ -185,7 +185,7 @@ def test_the_prompt_cache_is_off_because_a_chapter_is_never_read_back():
 
 
 def test_the_plan_meters_are_read_from_the_usage_screen():
-    from almonium_book_processor.ai.claude_code_provider import claude_meter
+    from almonium_studio.ai.claude_code_provider import claude_meter
 
     screen = (
         "Current session: 15% used · resets Oct 6\n"
@@ -213,8 +213,8 @@ def test_the_reset_times_are_read_from_the_usage_screen_in_its_own_zone(monkeypa
     from datetime import datetime
     from zoneinfo import ZoneInfo
 
-    from almonium_book_processor.ai import claude_code_provider
-    from almonium_book_processor.ai.claude_code_provider import _reset_time, claude_meter
+    from almonium_studio.ai import claude_code_provider
+    from almonium_studio.ai.claude_code_provider import _reset_time, claude_meter
 
     class OnTheDayTheScreenWasRead(datetime):
         """The screen below was read on 25 October 2026; read later, "Oct 29" is next year's,
@@ -248,7 +248,7 @@ def test_the_reset_times_are_read_from_the_usage_screen_in_its_own_zone(monkeypa
 
 
 def test_the_account_is_read_from_auth_status():
-    from almonium_book_processor.ai.claude_code_provider import claude_account
+    from almonium_studio.ai.claude_code_provider import claude_account
 
     status = {"loggedIn": True, "email": "almonium.app@gmail.com", "subscriptionType": "max"}
     who = claude_account(
@@ -316,8 +316,8 @@ def test_an_account_out_of_allowance_hands_the_call_on_and_rests():
 def test_with_every_account_paused_or_refusing_the_call_holds_its_book():
     from pathlib import Path
 
-    from almonium_book_processor.ai.claude_code_provider import EVERY_ACCOUNT_PAUSED
-    from almonium_book_processor.ai.cli_calls import AllowanceUsedUp
+    from almonium_studio.ai.claude_code_provider import EVERY_ACCOUNT_PAUSED
+    from almonium_studio.ai.cli_calls import AllowanceUsedUp
 
     runner = Accounts(refusing={"/h/.claude-2"})
     paused = ClaudeCodeProvider(model="claude-opus-5-5", runner=runner, accounts=lambda: [])

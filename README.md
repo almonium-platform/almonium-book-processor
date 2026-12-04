@@ -5,10 +5,11 @@ and TEI editions, reviews normalized content, runs slow book-processing jobs and
 a stable REST representation to Almonium clients. It also answers the AI calls of the
 dictionary's entry writers and holds the dashboard that runs them.
 
-Until 4 December 2026 it was "Almonium Books", the repository `almonium-book-processor`
-at `books.almonium.com`. The Python package (`almonium_book_processor`), the container
-image and the names in `../almonium-infra` (roles, containers, databases, vault keys)
-keep the old name.
+Until 4 December 2026 it was "Almonium Books": the repository `almonium-book-processor`,
+the package `almonium_book_processor`, the host `books.almonium.com` and names with
+`books` in infra. All of them were renamed that day. Two names stayed, because they name
+stored things outside this repository: the Modal app `almonium-books-embeddings` and the
+laptop's backup repository `almonium-books-laptop`.
 
 It is a Django application, not a CLI product. The operator UI is at `/`, the
 Django data admin is at `/admin/`, the REST API is under `/api/v1/`, and the
@@ -362,8 +363,7 @@ UUID on every read. SSH is for operations and debugging, not application access.
 
 ## Deployment
 
-The hostname is `studio.almonium.com` (`books.almonium.com`, its name until 4 December
-2026, still answers). CI builds an immutable ARM64 image and delegates
+The hostname is `studio.almonium.com`. CI builds an immutable ARM64 image and delegates
 deployment to `../almonium-infra`, where PostgreSQL/PgBouncer, RabbitMQ,
 Traefik/Porkbun TLS, persistent media, and blue/green web and worker containers
 are configured.

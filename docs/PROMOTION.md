@@ -1,6 +1,6 @@
 # Promoting editions between environments
 
-Each environment (a laptop, staging, production) runs its own book processor
+Each environment (a laptop, staging, production) runs its own studio
 with its own database and media directory, and each product API reads book
 text live from its own processor. A book that was ingested, aligned, analysed
 and reviewed locally therefore does not exist on staging until its data is
@@ -98,12 +98,12 @@ Promotion is deployment configuration, like the product API's publisher
 secret, so which environments may write to which is decided in the
 infrastructure vaults and never on a page:
 
-- `ALMONIUM_BOOKS_PROMOTION_TOKEN` is the token this environment accepts from
+- `ALMONIUM_STUDIO_PROMOTION_TOKEN` is the token this environment accepts from
   a source that pushes here. An environment deployed without one accepts
   nobody.
-- `ALMONIUM_BOOKS_PROMOTION_TARGETS` names where this environment may push, as
+- `ALMONIUM_STUDIO_PROMOTION_TARGETS` names where this environment may push, as
   comma-separated `name=https://host` pairs, and
-  `ALMONIUM_BOOKS_PROMOTION_TOKEN_<NAME>` holds each target's token. A target
+  `ALMONIUM_STUDIO_PROMOTION_TOKEN_<NAME>` holds each target's token. A target
   without its token is not offered.
 
 The tokens live in `almonium-infra` under `books.promotion_secrets` in the

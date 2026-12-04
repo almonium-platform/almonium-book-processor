@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from almonium_book_processor.models import (
+from almonium_studio.models import (
     BlockType,
     BookArtifact,
     ContentBlock,

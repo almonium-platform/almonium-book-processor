@@ -2,8 +2,8 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
-from almonium_book_processor.catalog.models import Edition, PipelineRun
-from almonium_book_processor.processing.sentence_correspondence import VERSION
+from almonium_studio.catalog.models import Edition, PipelineRun
+from almonium_studio.processing.sentence_correspondence import VERSION
 from tests.catalog.test_sentence_alignment import pair  # noqa: F401
 
 pytestmark = pytest.mark.django_db

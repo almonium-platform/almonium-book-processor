@@ -4,14 +4,14 @@ import json
 
 import pytest
 
-from almonium_book_processor.catalog.ai_translation import (
+from almonium_studio.catalog.ai_translation import (
     SUBSCRIPTION_TIER,
     create_parallel_translation,
     run_translation_inline,
 )
-from almonium_book_processor.catalog.fidelity_audit import audit_context
-from almonium_book_processor.catalog.models import PipelineRun, TextQualityFinding
-from almonium_book_processor.catalog.translation_review import merge, review_translation
+from almonium_studio.catalog.fidelity_audit import audit_context
+from almonium_studio.catalog.models import PipelineRun, TextQualityFinding
+from almonium_studio.catalog.translation_review import merge, review_translation
 from tests.catalog.test_ai_translation import canonical_edition, output_line, translated
 
 pytestmark = pytest.mark.django_db
@@ -302,8 +302,8 @@ def test_a_review_started_again_does_not_pay_twice_for_a_second_opinion():
 
 
 def test_a_call_that_failed_after_the_model_answered_is_in_the_ledger():
-    from almonium_book_processor.ai.cli_calls import CallFailed
-    from almonium_book_processor.catalog.models import AIRun
+    from almonium_studio.ai.cli_calls import CallFailed
+    from almonium_studio.catalog.models import AIRun
 
     edition = translated_edition()
 
@@ -325,7 +325,7 @@ def test_a_call_that_failed_after_the_model_answered_is_in_the_ledger():
 
 
 def test_the_two_editors_are_named_as_seats_and_must_be_from_different_vendors(settings):
-    from almonium_book_processor.catalog.translation_review import reviewers
+    from almonium_studio.catalog.translation_review import reviewers
 
     settings.TRANSLATION_REVIEWERS = "claude-code:claude-opus-5-5,codex:gpt-6-astra"
     assert [(r["name"], r["model"]) for r in reviewers()] == [

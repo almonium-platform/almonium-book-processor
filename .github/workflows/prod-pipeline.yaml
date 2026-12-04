@@ -1,4 +1,4 @@
-name: Deploy Books to Production
+name: Deploy Studio to Production
 
 # Every push to `develop` builds and deploys production while the repository variable
 # PROD_FOLLOWS_STAGING is `true`; set it to anything else to hold pushes back. There is no

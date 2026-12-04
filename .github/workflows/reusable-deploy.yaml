@@ -32,7 +32,7 @@ jobs:
     timeout-minutes: 15
     environment: ${{ inputs.environment_name }}
     concurrency:
-      group: deploy-almonium-books-${{ inputs.environment_name }}
+      group: deploy-almonium-studio-${{ inputs.environment_name }}
       cancel-in-progress: false
     outputs:
       deployed_image_digest: ${{ inputs.image_digest }}
@@ -71,7 +71,7 @@ jobs:
       - name: Run Books deployment playbook
         uses: dawidd6/action-ansible-playbook@93764e7048f4dd16117d134dadb4b36e8ee73227 # v4
         with:
-          playbook: playbook-deploy-almonium-books.yaml
+          playbook: playbook-deploy-almonium-studio.yaml
           directory: almonium-infra/ansible
           key: ${{ secrets.CLOUD_KEY }}
           known_hosts: ${{ secrets.CLOUD_KNOWN_HOSTS }}
@@ -103,7 +103,7 @@ jobs:
 
       - name: Point main at the deployed commit
         env:
-          IMAGE: ghcr.io/almonium-platform/almonium-book-processor
+          IMAGE: ghcr.io/almonium-platform/almonium-studio
           IMAGE_DIGEST: ${{ inputs.image_digest }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}

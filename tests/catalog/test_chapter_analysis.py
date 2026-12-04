@@ -11,7 +11,7 @@ from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
-from almonium_book_processor.catalog.chapter_analysis import (
+from almonium_studio.catalog.chapter_analysis import (
     AnalysisBusy,
     StaleAnalysis,
     analysis_context,
@@ -20,13 +20,13 @@ from almonium_book_processor.catalog.chapter_analysis import (
     queue_analysis,
     snapshot,
 )
-from almonium_book_processor.catalog.chapter_projections import (
+from almonium_studio.catalog.chapter_projections import (
     percentile,
     refresh_projections,
     set_chapter_role,
 )
-from almonium_book_processor.catalog.models import AIRun, Chapter, ContentBlock, Edition, Work
-from almonium_book_processor.catalog.purge import purge_edition
+from almonium_studio.catalog.models import AIRun, Chapter, ContentBlock, Edition, Work
+from almonium_studio.catalog.purge import purge_edition
 
 pytestmark = pytest.mark.django_db
 
@@ -36,10 +36,10 @@ def edition(settings, monkeypatch):
     settings.OPENAI_API_KEY = "fake-key"
     settings.OPENAI_TRANSLATION_DRAFT_MODEL = "test-analysis-model"
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.analyze_edition_chapters.delay", lambda _: None
+        "almonium_studio.catalog.tasks.analyze_edition_chapters.delay", lambda _: None
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.project_chapter_analysis.delay", lambda _: None
+        "almonium_studio.catalog.tasks.project_chapter_analysis.delay", lambda _: None
     )
     work = Work.objects.create(slug="analysis", title="A book", author="Author")
     edition = Edition.objects.create(
@@ -129,9 +129,9 @@ class Provider:
 
 
 def test_adaptation_gate_checks_current_windows_not_editorial_label(edition):
-    from almonium_book_processor.catalog.adaptation_quality import adaptation_quality
-    from almonium_book_processor.catalog.services import complete_review
-    from almonium_book_processor.catalog.tasks import publication_blocker
+    from almonium_studio.catalog.adaptation_quality import adaptation_quality
+    from almonium_studio.catalog.services import complete_review
+    from almonium_studio.catalog.tasks import publication_blocker
 
     edition.edition_type = Edition.EditionType.ADAPTATION
     edition.cefr_level = "B2"
@@ -155,8 +155,8 @@ def test_adaptation_gate_checks_current_windows_not_editorial_label(edition):
 
 
 def test_passing_review_labels_an_adaptation_with_its_target(edition):
-    from almonium_book_processor.catalog.forms import EditionMetadataForm
-    from almonium_book_processor.catalog.services import complete_review
+    from almonium_studio.catalog.forms import EditionMetadataForm
+    from almonium_studio.catalog.services import complete_review
 
     edition.edition_type = Edition.EditionType.ADAPTATION
     edition.cefr_level = None
@@ -186,7 +186,7 @@ def test_passing_review_labels_an_adaptation_with_its_target(edition):
 
 
 def test_passing_review_keeps_an_explicit_editorial_label(edition):
-    from almonium_book_processor.catalog.services import complete_review
+    from almonium_studio.catalog.services import complete_review
 
     edition.edition_type = Edition.EditionType.ADAPTATION
     edition.cefr_level = "B1"
@@ -201,7 +201,7 @@ def test_passing_review_keeps_an_explicit_editorial_label(edition):
 
 
 def test_adaptation_gate_exposes_evidence_and_below_target(edition):
-    from almonium_book_processor.catalog.adaptation_quality import adaptation_quality
+    from almonium_studio.catalog.adaptation_quality import adaptation_quality
 
     edition.edition_type = Edition.EditionType.ADAPTATION
     edition.save()
@@ -220,8 +220,8 @@ def test_adaptation_gate_exposes_evidence_and_below_target(edition):
 
 
 def test_worker_difficulty_warning_cannot_be_dismissed_and_clears_after_reassessment(edition):
-    from almonium_book_processor.catalog.adaptation_quality import DIFFICULTY_WARNING
-    from almonium_book_processor.catalog.services import resolve_review_warning
+    from almonium_studio.catalog.adaptation_quality import DIFFICULTY_WARNING
+    from almonium_studio.catalog.services import resolve_review_warning
 
     edition.edition_type = Edition.EditionType.ADAPTATION
     edition.save()
@@ -257,7 +257,7 @@ def test_worker_difficulty_warning_cannot_be_dismissed_and_clears_after_reassess
 
 
 def test_front_matter_above_the_target_does_not_hold_the_level(edition):
-    from almonium_book_processor.catalog.adaptation_quality import (
+    from almonium_studio.catalog.adaptation_quality import (
         DIFFICULTY_WARNING,
         adaptation_quality,
     )
@@ -315,7 +315,7 @@ def test_full_analysis_is_versioned_reusable_and_labels_the_edition(edition):
 
 
 def test_editor_level_survives_analysis_until_cleared(edition):
-    from almonium_book_processor.catalog.metadata import confirm_metadata
+    from almonium_studio.catalog.metadata import confirm_metadata
 
     confirm_metadata(edition, cefr_level="C2")
     assert edition.cefr_level_source == Edition.LevelSource.EDITOR
@@ -522,7 +522,7 @@ def test_oversized_block_fails_before_queueing_without_truncation(edition):
 
 
 def test_window_budget_rejects_whole_plan(edition, monkeypatch):
-    monkeypatch.setattr("almonium_book_processor.catalog.chapter_analysis.MAX_WINDOWS", 1)
+    monkeypatch.setattr("almonium_studio.catalog.chapter_analysis.MAX_WINDOWS", 1)
     with pytest.raises(ValueError, match="limited to 1 windows"):
         queue_analysis(str(edition.id))
 
@@ -662,7 +662,7 @@ def test_staff_action_requires_post_and_queues_after_commit(
     assert client.get(url).status_code == 405
     calls = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.analyze_edition_chapters.delay", calls.append
+        "almonium_studio.catalog.tasks.analyze_edition_chapters.delay", calls.append
     )
     with django_capture_on_commit_callbacks(execute=True):
         assert client.post(url).status_code == 302
@@ -747,7 +747,7 @@ def test_broker_failure_is_visible_and_same_job_can_be_requeued(
         raise ConnectionError("queue unavailable")
 
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.analyze_edition_chapters.delay", unavailable
+        "almonium_studio.catalog.tasks.analyze_edition_chapters.delay", unavailable
     )
     with (
         pytest.raises(ValueError, match="job queue"),
@@ -758,7 +758,7 @@ def test_broker_failure_is_visible_and_same_job_can_be_requeued(
     assert run.status == "failed"
     calls = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.analyze_edition_chapters.delay", calls.append
+        "almonium_studio.catalog.tasks.analyze_edition_chapters.delay", calls.append
     )
     with django_capture_on_commit_callbacks(execute=True):
         retry = queue_analysis(str(edition.id))
@@ -927,7 +927,7 @@ def test_projection_versions_are_independent_and_rebuilds_are_idempotent(edition
         )
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.chapter_projections.SUMMARY_VERSION", "chapter-summary-v2"
+        "almonium_studio.catalog.chapter_projections.SUMMARY_VERSION", "chapter-summary-v2"
     )
     refresh_projections(str(run.id))
     assert (
@@ -958,7 +958,7 @@ def test_completed_pre_projection_run_backfills_without_credentials_or_ai(editio
 
 
 def test_approved_text_edit_invalidates_projection_and_retains_history(edition):
-    from almonium_book_processor.catalog.services import revise_block_text
+    from almonium_studio.catalog.services import revise_block_text
 
     run = queue_analysis(str(edition.id))
     analyze_chapters(str(run.id), provider=Provider())
@@ -1014,7 +1014,7 @@ def test_staff_can_queue_free_refresh_and_edit_chapter_role(
     assert client.get(url).status_code == 405
     calls = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.project_chapter_analysis.delay", calls.append
+        "almonium_studio.catalog.tasks.project_chapter_analysis.delay", calls.append
     )
     with django_capture_on_commit_callbacks(execute=True):
         assert client.post(url).status_code == 302
@@ -1044,7 +1044,7 @@ def test_projection_version_change_is_stale_until_free_rebuild(edition, monkeypa
     run = queue_analysis(str(edition.id))
     analyze_chapters(str(run.id), provider=Provider())
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.chapter_projections.DIFFICULTY_VERSION",
+        "almonium_studio.catalog.chapter_projections.DIFFICULTY_VERSION",
         "chapter-difficulty-v2",
     )
     assert analysis_context(edition)["projection_state"] == "stale"
@@ -1054,7 +1054,7 @@ def test_projection_version_change_is_stale_until_free_rebuild(edition, monkeypa
 
 
 def test_language_edit_invalidates_persisted_projections(edition):
-    from almonium_book_processor.catalog.metadata import confirm_metadata
+    from almonium_studio.catalog.metadata import confirm_metadata
 
     run = queue_analysis(str(edition.id))
     analyze_chapters(str(run.id), provider=Provider())
@@ -1068,7 +1068,7 @@ def test_projection_broker_failure_is_reported_without_changing_analysis(
     monkeypatch,
     django_capture_on_commit_callbacks,
 ):
-    from almonium_book_processor.catalog.chapter_projections import queue_projection_refresh
+    from almonium_studio.catalog.chapter_projections import queue_projection_refresh
 
     run = queue_analysis(str(edition.id))
     analyze_chapters(str(run.id), provider=Provider())
@@ -1077,7 +1077,7 @@ def test_projection_broker_failure_is_reported_without_changing_analysis(
         raise ConnectionError("broker unavailable")
 
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.project_chapter_analysis.delay",
+        "almonium_studio.catalog.tasks.project_chapter_analysis.delay",
         unavailable,
     )
     with (
@@ -1115,7 +1115,7 @@ def test_wrong_language_is_rejected_after_recording_cost(edition):
 def test_difficulty_panel_counts_the_level_the_gate_reads():
     from types import SimpleNamespace
 
-    from almonium_book_processor.catalog.difficulty_panel import difficulty_panel
+    from almonium_studio.catalog.difficulty_panel import difficulty_panel
 
     def row(sequence, role, estimate, judges, above):
         return {
@@ -1200,7 +1200,7 @@ def test_reader_difficulty_notes_sit_beside_the_quotes_they_cite(edition):
 
     # Editing the block makes the analysis stale; its last reading stays, marked as changed,
     # even where the quote survives the edit.
-    from almonium_book_processor.catalog.services import revise_block_text
+    from almonium_studio.catalog.services import revise_block_text
 
     block = ContentBlock.objects.get(edition=edition, block_id="c1.p1")
     revise_block_text(
@@ -1220,7 +1220,7 @@ def test_reader_difficulty_notes_sit_beside_the_quotes_they_cite(edition):
 
 
 def test_an_adaptation_is_judged_without_its_protected_verse(edition):
-    from almonium_book_processor.catalog.chapter_analysis import chapter_blocks, judged_blocks
+    from almonium_studio.catalog.chapter_analysis import chapter_blocks, judged_blocks
 
     chapter = edition.chapters.get(sequence=1)
     ContentBlock.objects.create(

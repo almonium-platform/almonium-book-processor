@@ -8,13 +8,13 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from ebooklib import epub
 from rest_framework.test import APIClient
 
-from almonium_book_processor.catalog.import_events import send_private_import_event
-from almonium_book_processor.catalog.metadata import (
+from almonium_studio.catalog.import_events import send_private_import_event
+from almonium_studio.catalog.metadata import (
     PROMPT_NAME,
     confirm_metadata,
     detect_metadata,
 )
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog.models import (
     AIRun,
     Chapter,
     ContentBlock,
@@ -22,7 +22,7 @@ from almonium_book_processor.catalog.models import (
     PipelineRun,
     Work,
 )
-from almonium_book_processor.catalog.tasks import process_source_edition
+from almonium_studio.catalog.tasks import process_source_edition
 
 pytestmark = pytest.mark.django_db
 
@@ -95,7 +95,7 @@ def fake_openai(monkeypatch, settings, *, proposal=None, error=None) -> dict:
     settings.OPENAI_METADATA_MODEL = "gpt-test"
     calls: dict = {}
     monkeypatch.setattr(
-        "almonium_book_processor.ai.openai_provider.OpenAIBatchProvider.__init__",
+        "almonium_studio.ai.openai_provider.OpenAIBatchProvider.__init__",
         lambda self: None,
     )
 
@@ -119,7 +119,7 @@ def fake_openai(monkeypatch, settings, *, proposal=None, error=None) -> dict:
         }
 
     monkeypatch.setattr(
-        "almonium_book_processor.ai.openai_provider.OpenAIBatchProvider.respond", respond
+        "almonium_studio.ai.openai_provider.OpenAIBatchProvider.respond", respond
     )
     return calls
 
@@ -127,7 +127,7 @@ def fake_openai(monkeypatch, settings, *, proposal=None, error=None) -> dict:
 def test_header_only_upload_adopts_file_metadata(tmp_path, monkeypatch, settings) -> None:
     settings.MEDIA_ROOT = tmp_path / "media"
     settings.OPENAI_API_KEY = ""
-    monkeypatch.setenv("ALMONIUM_BOOKS_PUBLISHER_SECRET", SECRET)
+    monkeypatch.setenv("ALMONIUM_STUDIO_PUBLISHER_SECRET", SECRET)
     owner_id = uuid.uuid4()
     client = APIClient()
 
@@ -140,7 +140,7 @@ def test_header_only_upload_adopts_file_metadata(tmp_path, monkeypatch, settings
             "source_file": SimpleUploadedFile("private.epub", epub_bytes(tmp_path)),
         },
         format="multipart",
-        HTTP_X_ALMONIUM_BOOKS_SECRET=SECRET,
+        HTTP_X_ALMONIUM_STUDIO_SECRET=SECRET,
     )
 
     assert response.status_code == 202, response.data
@@ -176,7 +176,7 @@ def test_header_only_upload_adopts_file_metadata(tmp_path, monkeypatch, settings
     detail = client.get(
         f"/api/v1/internal/imports/{edition.id}/",
         {"owner_id": str(owner_id)},
-        HTTP_X_ALMONIUM_BOOKS_SECRET=SECRET,
+        HTTP_X_ALMONIUM_STUDIO_SECRET=SECRET,
     )
     assert detail.data["metadata"]["detected"] is True
     assert detail.data["metadata"]["language"] == "de"
@@ -300,10 +300,10 @@ def test_owner_confirmation_updates_fields_and_requeues_nlp_on_language_change(
     settings,
     django_capture_on_commit_callbacks,
 ) -> None:
-    monkeypatch.setenv("ALMONIUM_BOOKS_PUBLISHER_SECRET", SECRET)
+    monkeypatch.setenv("ALMONIUM_STUDIO_PUBLISHER_SECRET", SECRET)
     queued: list[str] = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.process_normalized_edition.delay",
+        "almonium_studio.catalog.tasks.process_normalized_edition.delay",
         lambda edition_id: queued.append(edition_id),
     )
     edition = private_edition(title="Detected Title", author="Detected Author", language="de")
@@ -322,7 +322,7 @@ def test_owner_confirmation_updates_fields_and_requeues_nlp_on_language_change(
                 "publication_year": None,
             },
             format="json",
-            HTTP_X_ALMONIUM_BOOKS_SECRET=SECRET,
+            HTTP_X_ALMONIUM_STUDIO_SECRET=SECRET,
         )
 
     assert response.status_code == 200, response.data
@@ -347,7 +347,7 @@ def test_owner_confirmation_updates_fields_and_requeues_nlp_on_language_change(
         f"/api/v1/internal/imports/{edition.id}/metadata/?owner_id={uuid.uuid4()}",
         {"title": "Hijacked"},
         format="json",
-        HTTP_X_ALMONIUM_BOOKS_SECRET=SECRET,
+        HTTP_X_ALMONIUM_STUDIO_SECRET=SECRET,
     )
     assert forbidden.status_code == 404
 
@@ -355,7 +355,7 @@ def test_owner_confirmation_updates_fields_and_requeues_nlp_on_language_change(
 def test_confirming_the_same_language_does_not_reprocess(monkeypatch) -> None:
     queued: list[str] = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.process_normalized_edition.delay",
+        "almonium_studio.catalog.tasks.process_normalized_edition.delay",
         lambda edition_id: queued.append(edition_id),
     )
     edition = private_edition(title="Detected Title", author="Detected Author", language="de")
@@ -371,7 +371,7 @@ def test_confirming_the_same_language_does_not_reprocess(monkeypatch) -> None:
 
 def test_import_event_carries_detected_metadata(monkeypatch) -> None:
     monkeypatch.setenv("ALMONIUM_API_URL", "http://almonium.test/v1/")
-    monkeypatch.setenv("ALMONIUM_BOOKS_PUBLISHER_SECRET", SECRET)
+    monkeypatch.setenv("ALMONIUM_STUDIO_PUBLISHER_SECRET", SECRET)
     sent: dict = {}
 
     class FakeResponse:
@@ -386,7 +386,7 @@ def test_import_event_carries_detected_metadata(monkeypatch) -> None:
         sent["body"] = json.loads(request.data)
         return FakeResponse()
 
-    monkeypatch.setattr("almonium_book_processor.catalog.import_events.urlopen", fake_urlopen)
+    monkeypatch.setattr("almonium_studio.catalog.import_events.urlopen", fake_urlopen)
     edition = private_edition(title="Detected Title", author="Detected Author", language="de")
     edition.work.publication_year = 1912
     edition.work.metadata_provenance = {"title": "ai", "author": "source", "language": "source"}
@@ -408,8 +408,8 @@ def test_import_event_carries_detected_metadata(monkeypatch) -> None:
 
 
 def test_opening_excerpt_is_capped(monkeypatch, settings) -> None:
-    from almonium_book_processor.ai.metadata import METADATA_EXCERPT_MAX_CHARS
-    from almonium_book_processor.catalog.metadata import opening_excerpt
+    from almonium_studio.ai.metadata import METADATA_EXCERPT_MAX_CHARS
+    from almonium_studio.catalog.metadata import opening_excerpt
 
     edition = private_edition(title="T", author="A", language="en")
     chapter = edition.chapters.get()
@@ -433,8 +433,8 @@ def test_a_plan_with_no_allowance_left_hands_the_metadata_call_to_the_api(
 ) -> None:
     from decimal import Decimal
 
-    from almonium_book_processor.ai.cli_calls import AllowanceUsedUp
-    from almonium_book_processor.catalog.metadata import METADATA_MODEL_PRICING
+    from almonium_studio.ai.cli_calls import AllowanceUsedUp
+    from almonium_studio.catalog.metadata import METADATA_MODEL_PRICING
 
     edition = private_edition(title="", author="", language="de")
     calls = fake_openai(
@@ -457,7 +457,7 @@ def test_a_plan_with_no_allowance_left_hands_the_metadata_call_to_the_api(
         refused.append(body["model"])
         raise AllowanceUsedUp("weekly limit reached")
 
-    monkeypatch.setattr("almonium_book_processor.ai.codex_provider.CodexProvider.respond", used_up)
+    monkeypatch.setattr("almonium_studio.ai.codex_provider.CodexProvider.respond", used_up)
 
     detect_metadata(str(edition.id))
 

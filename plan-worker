@@ -13,6 +13,6 @@ set -euo pipefail
 source "$(dirname "$0")/plan-env"
 
 name="${PLAN_WORKER_NAME:-$(basename "${CODEX_HOME:-$HOME/.codex}")}"
-exec .venv/bin/python -m celery -A almonium_book_processor.config worker \
+exec .venv/bin/python -m celery -A almonium_studio.config worker \
   --queues plans --hostname "plans-$name@%h" --loglevel INFO \
   --concurrency "${PLAN_WORKER_CONCURRENCY:-2}"

@@ -15,10 +15,10 @@ from django.db import transaction
 from django.utils import timezone
 from pydantic import BaseModel, ConfigDict
 
-from almonium_book_processor.ai.openai_provider import OpenAIBatchProvider, response_output_text
-from almonium_book_processor.catalog.adaptation import digest, queue_pilot, record_response, run_pilot
-from almonium_book_processor.catalog.ai_translation import TRANSLATION_MODEL_PRICING
-from almonium_book_processor.catalog.models import (
+from almonium_studio.ai.openai_provider import OpenAIBatchProvider, response_output_text
+from almonium_studio.catalog.adaptation import digest, queue_pilot, record_response, run_pilot
+from almonium_studio.catalog.ai_translation import TRANSLATION_MODEL_PRICING
+from almonium_studio.catalog.models import (
     AIRun,
     ContentBlock,
     Edition,
@@ -26,7 +26,7 @@ from almonium_book_processor.catalog.models import (
     PipelineRun,
     PromptTemplate,
 )
-from almonium_book_processor.catalog.pilot_difficulty import assess_pilot
+from almonium_studio.catalog.pilot_difficulty import assess_pilot
 
 TITLES = ["PREFACE.", "CHAPTER IV.", "CHAPTER X."]
 EXPERIMENT = "two-stage-b2-to-b1"

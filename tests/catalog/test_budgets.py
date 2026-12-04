@@ -12,16 +12,16 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
-from almonium_book_processor.ai.claude_code_provider import ClaudeCodeProvider
-from almonium_book_processor.ai.cli_calls import (
+from almonium_studio.ai.claude_code_provider import ClaudeCodeProvider
+from almonium_studio.ai.cli_calls import (
     BUDGET_REACHED,
     AllowanceUsedUp,
     BudgetReached,
     recorded_error,
 )
-from almonium_book_processor.ai.openai_provider import OpenAIBatchProvider
-from almonium_book_processor.catalog import budgets, production
-from almonium_book_processor.catalog.models import (
+from almonium_studio.ai.openai_provider import OpenAIBatchProvider
+from almonium_studio.catalog import budgets, production
+from almonium_studio.catalog.models import (
     AIRun,
     Edition,
     ModelConfiguration,

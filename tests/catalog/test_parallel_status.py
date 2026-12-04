@@ -5,25 +5,25 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
-from almonium_book_processor.catalog import services
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog import services
+from almonium_studio.catalog.models import (
     Chapter,
     ContentBlock,
     Edition,
     PipelineRun,
     Work,
 )
-from almonium_book_processor.catalog.offline_sentence_alignment import (
+from almonium_studio.catalog.offline_sentence_alignment import (
     queue_alignment,
     run_alignment,
 )
-from almonium_book_processor.catalog.parallel_content import inherited_payload
-from almonium_book_processor.catalog.parallel_status import (
+from almonium_studio.catalog.parallel_content import inherited_payload
+from almonium_studio.catalog.parallel_status import (
     companion_rows,
     pair_status,
     refresh_sentence_alignment,
 )
-from almonium_book_processor.catalog.tasks import refresh_edition_after_revision
+from almonium_studio.catalog.tasks import refresh_edition_after_revision
 
 pytestmark = pytest.mark.django_db
 
@@ -35,7 +35,7 @@ def fake_embed(texts, **_):
     return [[1, 0] if index % 2 == 0 else [0, 1] for index in range(len(texts))]
 
 
-EMBED = "almonium_book_processor.processing.sentence_correspondence.embed_texts"
+EMBED = "almonium_studio.processing.sentence_correspondence.embed_texts"
 
 
 def spans(text):
@@ -103,7 +103,7 @@ def align(primary, secondary, model=None):
 
 def revise(edition, block, text):
     editor = get_user_model().objects.create_user(username=f"editor-{uuid.uuid4()}", is_staff=True)
-    with patch("almonium_book_processor.catalog.tasks.refresh_edition_after_revision.delay"):
+    with patch("almonium_studio.catalog.tasks.refresh_edition_after_revision.delay"):
         services.revise_block_text(
             edition=edition, block_id=block.id, revised_text=text, editor=editor
         )
@@ -175,7 +175,7 @@ def test_refresh_task_keeps_the_orientation_of_the_last_job(tree, monkeypatch):
         "analyze_edition_source_quality",
     ):
         monkeypatch.setattr(
-            f"almonium_book_processor.catalog.tasks.{name}.run", lambda edition_id: None
+            f"almonium_studio.catalog.tasks.{name}.run", lambda edition_id: None
         )
     revise(adapted, adapted.blocks.get(block_id="c1.p2"), "Night! Comes.")
 

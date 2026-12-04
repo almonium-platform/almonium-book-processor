@@ -1,0 +1,118 @@
+from django.urls import include, path
+from rest_framework.routers import DefaultRouter
+
+from almonium_studio.api.views import (
+    AiRequestView,
+    EditionViewSet,
+    InternalAiSpendView,
+    LibraryIngestDetailView,
+    LibraryIngestView,
+    PipelineRunViewSet,
+    PrivateImportBlocksView,
+    PrivateImportCoverView,
+    PrivateImportDetailView,
+    PrivateImportMetadataView,
+    PrivateImportSourceView,
+    PrivateImportView,
+    PromotionCapabilitiesView,
+    PromotionExportListView,
+    PromotionExportView,
+    PromotionImportView,
+    PromotionRemovalView,
+    PublishedEditionViewSet,
+    SourceIngestDetailView,
+    SourceIngestView,
+    TranslationEstimateView,
+    TranslationJobCancelView,
+    TranslationJobDetailView,
+    TranslationJobView,
+)
+
+router = DefaultRouter()
+router.register("editions", EditionViewSet, basename="edition")
+router.register("runs", PipelineRunViewSet, basename="pipeline-run")
+router.register("public/editions", PublishedEditionViewSet, basename="published-edition")
+
+urlpatterns = [
+    path("", include(router.urls)),
+    path("internal/ai-spend/", InternalAiSpendView.as_view(), name="internal-ai-spend"),
+    path("internal/ai-requests/", AiRequestView.as_view(), name="ai-request"),
+    path(
+        "internal/ai-requests/<uuid:request_id>/", AiRequestView.as_view(), name="ai-request-answer"
+    ),
+    path(
+        "internal/promotions/capabilities/",
+        PromotionCapabilitiesView.as_view(),
+        name="promotion-capabilities",
+    ),
+    path("internal/promotions/", PromotionImportView.as_view(), name="promotion-import"),
+    path(
+        "internal/promotions/exports/",
+        PromotionExportListView.as_view(),
+        name="promotion-exports",
+    ),
+    path(
+        "internal/promotions/removals/",
+        PromotionRemovalView.as_view(),
+        name="promotion-removals",
+    ),
+    path(
+        "internal/promotions/exports/<slug:slug>/",
+        PromotionExportView.as_view(),
+        name="promotion-export",
+    ),
+    path("internal/imports/", PrivateImportView.as_view(), name="private-import"),
+    path(
+        "internal/imports/<uuid:import_id>/",
+        PrivateImportDetailView.as_view(),
+        name="private-import-detail",
+    ),
+    path(
+        "internal/imports/<uuid:import_id>/metadata/",
+        PrivateImportMetadataView.as_view(),
+        name="private-import-metadata",
+    ),
+    path(
+        "internal/imports/<uuid:import_id>/blocks/",
+        PrivateImportBlocksView.as_view(),
+        name="private-import-blocks",
+    ),
+    path(
+        "internal/imports/<uuid:import_id>/cover/",
+        PrivateImportCoverView.as_view(),
+        name="private-import-cover",
+    ),
+    path(
+        "internal/imports/<uuid:import_id>/source/",
+        PrivateImportSourceView.as_view(),
+        name="private-import-source",
+    ),
+    path(
+        "internal/translations/estimate/",
+        TranslationEstimateView.as_view(),
+        name="translation-estimate",
+    ),
+    path("internal/translations/", TranslationJobView.as_view(), name="translation-job"),
+    path(
+        "internal/translations/<uuid:edition_id>/",
+        TranslationJobDetailView.as_view(),
+        name="translation-job-detail",
+    ),
+    path(
+        "internal/translations/<uuid:edition_id>/cancel/",
+        TranslationJobCancelView.as_view(),
+        name="translation-job-cancel",
+    ),
+    path("internal/library-ingests/", LibraryIngestView.as_view(), name="library-ingest"),
+    path(
+        "internal/library-ingests/<uuid:edition_id>/",
+        LibraryIngestDetailView.as_view(),
+        name="library-ingest-detail",
+    ),
+    path("internal/source-ingests/", SourceIngestView.as_view(), name="source-ingest"),
+    path(
+        "internal/source-ingests/<uuid:edition_id>/",
+        SourceIngestDetailView.as_view(),
+        name="source-ingest-detail",
+    ),
+]

@@ -3,8 +3,8 @@ from __future__ import annotations
 import json
 from types import SimpleNamespace
 
-from almonium_book_processor.processing import checks
-from almonium_book_processor.processing.checks import check_spacy_models
+from almonium_studio.processing import checks
+from almonium_studio.processing.checks import check_spacy_models
 
 
 def _installed(monkeypatch, tmp_path, pipelines: dict[str, list[str]], spacy: bool = True) -> None:

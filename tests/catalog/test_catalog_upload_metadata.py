@@ -10,14 +10,14 @@ from django.urls import reverse
 from django.utils import timezone
 from ebooklib import epub
 
-from almonium_book_processor.catalog.forms import EditionUploadForm
-from almonium_book_processor.catalog.metadata import (
+from almonium_studio.catalog.forms import EditionUploadForm
+from almonium_studio.catalog.metadata import (
     PROVISIONAL_SLUG_PREFIX,
     confirm_metadata,
     detect_metadata,
     form_provenance,
 )
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog.models import (
     AIRun,
     Chapter,
     ContentBlock,
@@ -25,8 +25,8 @@ from almonium_book_processor.catalog.models import (
     PipelineRun,
     Work,
 )
-from almonium_book_processor.catalog.services import create_source_edition
-from almonium_book_processor.catalog.tasks import process_source_edition, publish_edition
+from almonium_studio.catalog.services import create_source_edition
+from almonium_studio.catalog.tasks import process_source_edition, publish_edition
 
 pytestmark = pytest.mark.django_db
 
@@ -57,7 +57,7 @@ def fake_openai(monkeypatch, settings, *, proposal=None, error=None) -> dict:
     settings.OPENAI_METADATA_MODEL = "gpt-test"
     calls: dict = {"count": 0}
     monkeypatch.setattr(
-        "almonium_book_processor.ai.openai_provider.OpenAIBatchProvider.__init__",
+        "almonium_studio.ai.openai_provider.OpenAIBatchProvider.__init__",
         lambda self: None,
     )
 
@@ -77,7 +77,7 @@ def fake_openai(monkeypatch, settings, *, proposal=None, error=None) -> dict:
         }
 
     monkeypatch.setattr(
-        "almonium_book_processor.ai.openai_provider.OpenAIBatchProvider.respond", respond
+        "almonium_studio.ai.openai_provider.OpenAIBatchProvider.respond", respond
     )
     return calls
 
@@ -85,7 +85,7 @@ def fake_openai(monkeypatch, settings, *, proposal=None, error=None) -> dict:
 def test_upload_form_needs_only_the_file(tmp_path, monkeypatch, django_capture_on_commit_callbacks):
     queued: list[str] = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.process_book_pipeline.delay",
+        "almonium_studio.catalog.tasks.process_book_pipeline.delay",
         lambda edition_id: queued.append(edition_id),
     )
     form = EditionUploadForm(data={}, files={"source_file": upload(tmp_path)})
@@ -666,7 +666,7 @@ def test_detect_button_queues_a_rerun_for_staff(settings, monkeypatch) -> None:
     edition = _legacy_edition()
     queued: list[tuple] = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.views.detect_edition_metadata.delay",
+        "almonium_studio.catalog.views.detect_edition_metadata.delay",
         lambda edition_id, **kwargs: queued.append((edition_id, kwargs)),
     )
     staff = get_user_model().objects.create_user(
@@ -690,7 +690,7 @@ def test_detect_button_refuses_without_a_model(settings, monkeypatch) -> None:
     settings.OPENAI_API_KEY = ""
     edition = _legacy_edition()
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.views.detect_edition_metadata.delay",
+        "almonium_studio.catalog.views.detect_edition_metadata.delay",
         lambda *args, **kwargs: pytest.fail("must not queue"),
     )
     staff = get_user_model().objects.create_user(

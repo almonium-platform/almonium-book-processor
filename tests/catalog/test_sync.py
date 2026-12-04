@@ -6,8 +6,8 @@ import pytest
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from almonium_book_processor.catalog import sync
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog import sync
+from almonium_studio.catalog.models import (
     Edition,
     EditionFingerprint,
     EditionTombstone,
@@ -15,13 +15,13 @@ from almonium_book_processor.catalog.models import (
     SyncPeerEdition,
     SyncRun,
 )
-from almonium_book_processor.catalog.promotion import (
+from almonium_studio.catalog.promotion import (
     export_bundle,
     export_listing,
     import_bundle,
 )
-from almonium_book_processor.catalog.purge import purge_edition
-from almonium_book_processor.catalog.sync import (
+from almonium_studio.catalog.purge import purge_edition
+from almonium_studio.catalog.sync import (
     CONFLICT,
     HOLD_REMOVAL,
     PULL,
@@ -49,13 +49,13 @@ def environment(settings, tmp_path, monkeypatch):
     settings.SYNC_PUSH = False
     settings.SYNC_MAX_TRANSFERS = 10
     settings.SYNC_REMOVAL_HOLD_HOURS = 24
-    monkeypatch.setenv("ALMONIUM_BOOKS_PROMOTION_TOKEN", ACCEPTED)
-    monkeypatch.setenv("ALMONIUM_BOOKS_PROMOTION_TARGETS", "prod=https://prod.example.test")
-    monkeypatch.setenv("ALMONIUM_BOOKS_PROMOTION_TOKEN_PROD", "secret")
+    monkeypatch.setenv("ALMONIUM_STUDIO_PROMOTION_TOKEN", ACCEPTED)
+    monkeypatch.setenv("ALMONIUM_STUDIO_PROMOTION_TARGETS", "prod=https://prod.example.test")
+    monkeypatch.setenv("ALMONIUM_STUDIO_PROMOTION_TOKEN_PROD", "secret")
     # landing a published edition here tells this environment's Almonium; not in a test
     monkeypatch.setattr(sync, "queue_publications", lambda slugs: list(slugs))
     # the sweep that publishes what is ready has tests of its own below
-    from almonium_book_processor.catalog.release_state import set_auto_publish
+    from almonium_studio.catalog.release_state import set_auto_publish
 
     set_auto_publish(False)
 
@@ -267,7 +267,7 @@ class Peer:
 def peer(monkeypatch):
     the_peer = Peer()
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.promotion_client.PromotionClient",
+        "almonium_studio.catalog.promotion_client.PromotionClient",
         lambda target: the_peer,
     )
     return the_peer
@@ -329,8 +329,8 @@ def test_a_book_still_in_production_here_is_pushed_once_its_production_ends(peer
     """A production changes its book every few minutes: pushed mid-way, the same books went
     again on every pass and took every transfer (1 December 2026)."""
 
-    from almonium_book_processor.catalog.models import PipelineRun
-    from almonium_book_processor.catalog.production import VERSION
+    from almonium_studio.catalog.models import PipelineRun
+    from almonium_studio.catalog.production import VERSION
 
     settings.SYNC_PUSH = True
     book = build_edition(slug="being-made-en", status=Edition.Status.PUBLISHED)
@@ -357,7 +357,7 @@ def test_a_sign_off_changes_the_fingerprint_on_the_next_pass(settings):
     not move the change marker: the stored fingerprint went stale and a book already in step
     was pushed again on every pass."""
 
-    from almonium_book_processor.catalog.models import ReviewDecision
+    from almonium_studio.catalog.models import ReviewDecision
 
     book = build_edition(slug="signed-en", status=Edition.Status.PUBLISHED)
     before = sync.fingerprints([book], budget_seconds=60)[book.id]["fingerprint"]
@@ -388,7 +388,7 @@ def test_a_removal_on_prod_reaches_this_copy_a_day_later(peer, monkeypatch):
     edition = build_edition(slug="removed-there-en", status=Edition.Status.PUBLISHED)
     told = []
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.publication.withdraw_from_almonium",
+        "almonium_studio.catalog.publication.withdraw_from_almonium",
         lambda item: told.append(item.slug) or True,
     )
     removal = {
@@ -398,7 +398,7 @@ def test_a_removal_on_prod_reaches_this_copy_a_day_later(peer, monkeypatch):
         "reason": RemovalReason.OWNER_REQUEST,
         "notes": "Broken text.",
         "removed_at": (timezone.now() - timedelta(hours=2)).isoformat(),
-        "removed_on": "books.almonium.com",
+        "removed_on": "studio.almonium.com",
     }
     peer.removed = [removal]
 
@@ -412,7 +412,7 @@ def test_a_removal_on_prod_reaches_this_copy_a_day_later(peer, monkeypatch):
     assert not Edition.objects.filter(slug="removed-there-en").exists()
     assert told == ["removed-there-en"]  # Almonium here stopped serving it first
     tombstone = EditionTombstone.objects.get(edition_slug="removed-there-en")
-    assert tombstone.removed_on == "books.almonium.com"
+    assert tombstone.removed_on == "studio.almonium.com"
     assert tombstone.removed_at < timezone.now() - timedelta(hours=24)  # the first removal's time
 
 
@@ -547,7 +547,7 @@ def test_a_held_removal_can_keep_the_other_copies(staff_client):
 def ready_sweep(monkeypatch):
     """What the sweep would hand to publication, without a product API."""
 
-    from almonium_book_processor.catalog import release_state
+    from almonium_studio.catalog import release_state
 
     sent: list[str] = []
     monkeypatch.setattr(
@@ -559,7 +559,7 @@ def ready_sweep(monkeypatch):
 
 
 def test_a_ready_edition_is_published_by_itself_unless_switched_off(ready_sweep, monkeypatch):
-    from almonium_book_processor.catalog import release_state
+    from almonium_studio.catalog import release_state
 
     ready = build_edition(slug="ready-en")
     monkeypatch.setattr(release_state, "editions_to_publish", lambda: [ready])
@@ -575,7 +575,7 @@ def test_a_ready_edition_is_published_by_itself_unless_switched_off(ready_sweep,
 
 
 def test_an_edition_unpublished_by_hand_stays_down_and_so_do_its_derived(ready_sweep, monkeypatch):
-    from almonium_book_processor.catalog import release_state
+    from almonium_studio.catalog import release_state
 
     source = build_edition(slug="taken-down-en")
     derived = build_edition(
@@ -594,7 +594,7 @@ def test_an_edition_unpublished_by_hand_stays_down_and_so_do_its_derived(ready_s
 
 
 def test_unpublishing_by_hand_marks_the_edition_to_stay_down(monkeypatch):
-    from almonium_book_processor.catalog import tasks
+    from almonium_studio.catalog import tasks
 
     edition = build_edition(slug="unpublished-en", status=Edition.Status.PUBLISHED)
     monkeypatch.setattr(tasks, "withdraw_from_almonium", lambda item: True)
@@ -606,7 +606,7 @@ def test_unpublishing_by_hand_marks_the_edition_to_stay_down(monkeypatch):
 
 
 def test_the_dashboard_switches_auto_publish(staff_client):
-    from almonium_book_processor.catalog.release_state import publish_switch, set_auto_publish
+    from almonium_studio.catalog.release_state import publish_switch, set_auto_publish
 
     set_auto_publish(True)
     assert "Turn auto-publish off" in staff_client.get("/").content.decode()

@@ -8,8 +8,8 @@ from django.contrib.auth import get_user_model
 from django.test import Client
 from django.urls import reverse
 
-from almonium_book_processor.catalog.models import PlanMeterReading
-from almonium_book_processor.catalog.plan_meters import plan_meters
+from almonium_studio.catalog.models import PlanMeterReading
+from almonium_studio.catalog.plan_meters import plan_meters
 
 pytestmark = pytest.mark.django_db
 
@@ -86,7 +86,7 @@ def test_the_catalogue_page_shows_the_plans_this_week():
 def test_each_account_shows_who_it_is_when_it_resets_and_when_it_renews(client):
     from datetime import date
 
-    from almonium_book_processor.catalog.models import PlanAccount, PlanWorker
+    from almonium_studio.catalog.models import PlanAccount, PlanWorker
 
     reading(
         "claude-code",
@@ -136,7 +136,7 @@ def test_each_account_shows_who_it_is_when_it_resets_and_when_it_renews(client):
 def test_the_renewal_date_rolls_forward_a_month_at_a_time():
     from datetime import date
 
-    from almonium_book_processor.catalog.plan_meters import PlanMeter
+    from almonium_studio.catalog.plan_meters import PlanMeter
 
     bought = PlanMeter("claude-code", ".claude-2", 0, datetime.now(UTC), None, None)
     assert bought.renews_next is None
@@ -148,7 +148,7 @@ def test_the_renewal_date_rolls_forward_a_month_at_a_time():
 
 
 def test_an_account_says_what_is_using_it_now():
-    from almonium_book_processor.catalog.models import (
+    from almonium_studio.catalog.models import (
         AIRun,
         LexiconWriter,
         ModelConfiguration,
@@ -234,7 +234,7 @@ def test_elevenlabs_meter_reads_subscription_and_fallback_dotenv(tmp_path, setti
     import io
     import json
 
-    from almonium_book_processor.ai.elevenlabs_meter import elevenlabs_api_key, elevenlabs_meter
+    from almonium_studio.ai.elevenlabs_meter import elevenlabs_api_key, elevenlabs_meter
 
     settings.ELEVENLABS_API_KEY = ""
     settings.LEXICON_BACKEND_DIR = str(tmp_path)
@@ -295,20 +295,20 @@ def test_elevenlabs_shows_on_dashboard_as_readonly_monthly_meter_and_skips_routi
 
     from django.core.management import call_command
 
-    from almonium_book_processor.ai import elevenlabs_meter as elevenlabs_mod
-    from almonium_book_processor.catalog.models import PlanAccount, PlanWorker
-    from almonium_book_processor.catalog.plan_meters import plan_routing
+    from almonium_studio.ai import elevenlabs_meter as elevenlabs_mod
+    from almonium_studio.catalog.models import PlanAccount, PlanWorker
+    from almonium_studio.catalog.plan_meters import plan_routing
 
     settings.AI_PLANS = ""
     settings.CODEX_HOMES = []
     settings.CLAUDE_CONFIG_DIRS = []
     settings.ELEVENLABS_API_KEY = "sk_live_test"
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.management.commands.plan_meter.codex_meter",
+        "almonium_studio.catalog.management.commands.plan_meter.codex_meter",
         lambda **kwargs: None,
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.management.commands.plan_meter.claude_meter",
+        "almonium_studio.catalog.management.commands.plan_meter.claude_meter",
         lambda **kwargs: None,
     )
     monkeypatch.setattr(

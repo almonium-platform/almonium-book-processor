@@ -4,8 +4,8 @@ from zipfile import ZipFile
 import pytest
 from django.core.files.base import ContentFile
 
-from almonium_book_processor.catalog.models import Chapter, ContentBlock, EditionArtifact
-from almonium_book_processor.catalog.source_wrapper_cleanup import (
+from almonium_studio.catalog.models import Chapter, ContentBlock, EditionArtifact
+from almonium_studio.catalog.source_wrapper_cleanup import (
     apply_source_wrappers,
     plan_source_wrappers,
 )

@@ -1,0 +1,37 @@
+{% extends "catalog/base.html" %}
+{% block title %}Upload source · Almonium Studio{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">New source</p><h1>Upload a book source</h1><p class="muted">Only the file is required. Title, author, language, description, first-publication year, and slugs are read from the file and completed by one small AI call; you confirm them on the edition page.</p></div></div>
+<form method="post" enctype="multipart/form-data" class="panel form-panel">
+  {% csrf_token %}
+  <label class="drop-zone" data-drop-zone>
+    <strong>Drop an EPUB or TEI XML file here</strong>
+    <span>For example: pride-and-prejudice.epub</span>
+    <small>ELTeC TEI P5 documents are supported too</small>
+    {{ form.source_file }}
+    <small data-file-name>No file selected</small>
+  </label>
+  {{ form.source_file.errors }}
+  {{ form.non_field_errors }}
+  <div class="form-grid">
+    {% for field in form.primary_fields %}<label><span>{{ field.label }}</span>{{ field }}{% if field.help_text %}<small class="field-help">{{ field.help_text }}</small>{% endif %}{{ field.errors }}</label>{% endfor %}
+  </div>
+  <details class="collapsible-panel override-panel"{% if form.errors %} open{% endif %}>
+    <summary><span class="summary-title">Pin details by hand</span><span class="summary-meta">Optional · anything left blank is detected</span></summary>
+    <div class="form-grid">
+      {% for field in form.override_fields %}<label><span>{{ field.label }}</span>{{ field }}{% if field.help_text %}<small class="field-help">{{ field.help_text }}</small>{% endif %}{{ field.errors }}</label>{% endfor %}
+    </div>
+  </details>
+  <button class="button" type="submit">Queue ingestion</button>
+</form>
+<script>
+  const zone = document.querySelector('[data-drop-zone]');
+  const input = document.querySelector('[data-drop-input]');
+  const label = document.querySelector('[data-file-name]');
+  const showName = () => { label.textContent = input.files.length ? input.files[0].name : 'No file selected'; };
+  input.addEventListener('change', showName);
+  for (const event of ['dragenter', 'dragover']) zone.addEventListener(event, e => { e.preventDefault(); zone.classList.add('dragging'); });
+  for (const event of ['dragleave', 'drop']) zone.addEventListener(event, e => { e.preventDefault(); zone.classList.remove('dragging'); });
+  zone.addEventListener('drop', e => { input.files = e.dataTransfer.files; showName(); });
+</script>
+{% endblock %}

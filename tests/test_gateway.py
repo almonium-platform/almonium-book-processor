@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from almonium_book_processor.ai import gateway
-from almonium_book_processor.ai.seats import Seat
+from almonium_studio.ai import gateway
+from almonium_studio.ai.seats import Seat
 
-SOURCE = Path(__file__).resolve().parents[1] / "src" / "almonium_book_processor"
+SOURCE = Path(__file__).resolve().parents[1] / "src" / "almonium_studio"
 
 
 def test_a_bare_model_runs_on_the_plan_that_serves_it_where_that_plan_is_here():
@@ -74,7 +74,7 @@ def test_a_plan_call_costs_its_share_of_the_plan_and_an_api_call_its_table():
 
 
 def test_a_refused_allowance_holds_a_direct_line_instead_of_failing_it():
-    from almonium_book_processor.ai.cli_calls import AllowanceUsedUp
+    from almonium_studio.ai.cli_calls import AllowanceUsedUp
 
     class Refused:
         def respond(self, body):
@@ -109,7 +109,7 @@ def test_nothing_outside_the_ai_package_builds_a_provider():
 def test_a_small_call_goes_to_the_api_only_when_the_plan_refuses_and_the_api_is_here(
     settings, monkeypatch
 ):
-    from almonium_book_processor.ai.cli_calls import AllowanceUsedUp, BudgetReached
+    from almonium_studio.ai.cli_calls import AllowanceUsedUp, BudgetReached
 
     settings.OPENAI_API_KEY = "test-key"
     settings.AI_PLANS = "codex"

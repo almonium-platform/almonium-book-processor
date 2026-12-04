@@ -8,8 +8,8 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
-from almonium_book_processor.catalog.adaptation import queue_pilot, run_pilot
-from almonium_book_processor.catalog.adaptation_floor import (
+from almonium_studio.catalog.adaptation import queue_pilot, run_pilot
+from almonium_studio.catalog.adaptation_floor import (
     PROBE_VERSION,
     judge_standalone_pilot,
     ladder,
@@ -20,15 +20,15 @@ from almonium_book_processor.catalog.adaptation_floor import (
     refresh_adaptation_floor,
     run_probe,
 )
-from almonium_book_processor.catalog.book_adaptation import queue_book, run_book
-from almonium_book_processor.catalog.fidelity_audit import (
+from almonium_studio.catalog.book_adaptation import queue_book, run_book
+from almonium_studio.catalog.fidelity_audit import (
     AUDIT_VERSION,
     audit_context,
     audit_pilot,
     queue_edition_audit,
     run_edition_audit,
 )
-from almonium_book_processor.catalog.models import (
+from almonium_studio.catalog.models import (
     AIRun,
     Chapter,
     ContentBlock,
@@ -55,7 +55,7 @@ def source(settings, monkeypatch):
         "project_chapter_analysis",
         "refresh_edition_after_revision",
     ):
-        monkeypatch.setattr(f"almonium_book_processor.catalog.tasks.{task}.delay", lambda _: None)
+        monkeypatch.setattr(f"almonium_studio.catalog.tasks.{task}.delay", lambda _: None)
     work = Work.objects.create(slug="floor", title="Frankenstein", author="Shelley")
     edition = Edition.objects.create(
         work=work,
@@ -215,7 +215,7 @@ def test_pilot_audit_verifies_quotes_caches_and_records_on_the_pilot(source):
 
 
 def test_one_garbled_sentence_does_not_close_a_level_but_meaning_lost_throughout_does():
-    from almonium_book_processor.catalog.adaptation_floor import _faithful
+    from almonium_studio.catalog.adaptation_floor import _faithful
 
     def review(material, blocks):
         return {"counts": {"material": material, "minor": 0, "uncertain": 0}, "blocks": blocks}
@@ -290,7 +290,7 @@ def test_a_material_finding_one_auditor_raised_holds_only_if_the_other_confirms(
     assert audit_pilot(pilot.id, provider=auditors) == review
     assert len(auditors.calls) == 3
     # a probe audited this way says so
-    from almonium_book_processor.catalog.adaptation_floor import probe_spec
+    from almonium_studio.catalog.adaptation_floor import probe_spec
 
     assert probe_spec("B2", "en")["audit_model"] == "claude-opus-5-5 + gpt-6.1-sol"
 
@@ -484,7 +484,7 @@ def test_a_revision_the_judges_read_no_easier_leaves_the_first_draft_standing(so
 
 
 def test_feedback_names_the_cited_words_and_passages_but_not_the_content_notes():
-    from almonium_book_processor.catalog.adaptation_floor import level_feedback
+    from almonium_studio.catalog.adaptation_floor import level_feedback
 
     assessment = {
         "max_level": "B2",
@@ -592,7 +592,7 @@ def test_edition_audit_turns_every_finding_into_an_applicable_item(adaptation):
 def test_chosen_corrections_can_be_written_in_and_left_for_the_auditors_to_read_again(
     adaptation, django_capture_on_commit_callbacks
 ):
-    from almonium_book_processor.catalog.services import apply_fidelity_findings
+    from almonium_studio.catalog.services import apply_fidelity_findings
 
     run = queue_edition_audit(adaptation.id)
     second = {
@@ -626,7 +626,7 @@ def test_chosen_corrections_can_be_written_in_and_left_for_the_auditors_to_read_
 def test_fidelity_suggestions_are_applied_in_bulk_as_audited_revisions(
     adaptation, django_capture_on_commit_callbacks
 ):
-    from almonium_book_processor.catalog.services import (
+    from almonium_studio.catalog.services import (
         apply_fidelity_findings,
         dismiss_fidelity_findings,
     )
@@ -699,9 +699,9 @@ def test_a_price_or_budget_change_does_not_repay_audited_windows(adaptation, mon
     run = queue_edition_audit(adaptation.id)
     run_edition_audit(run.id, provider=auditor)
     assert auditor.calls == 4
-    monkeypatch.setattr("almonium_book_processor.catalog.fidelity_audit.MAX_OUTPUT_TOKENS", 99_000)
+    monkeypatch.setattr("almonium_studio.catalog.fidelity_audit.MAX_OUTPUT_TOKENS", 99_000)
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.fidelity_audit.TRANSLATION_MODEL_PRICING",
+        "almonium_studio.catalog.fidelity_audit.TRANSLATION_MODEL_PRICING",
         {"quality": {"input": "9", "cached_input": "9", "output": "9"}, "draft": {}},
     )
     again = queue_edition_audit(adaptation.id)
@@ -736,11 +736,11 @@ def passing_difficulty(monkeypatch):
 
     analysis_run = SimpleNamespace(id=uuid.uuid4())
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.adaptation_floor.analysis_context",
+        "almonium_studio.catalog.adaptation_floor.analysis_context",
         lambda edition: {"chapter_analysis_run": analysis_run, "book_difficulty": None},
     )
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.adaptation_floor.adaptation_quality",
+        "almonium_studio.catalog.adaptation_floor.adaptation_quality",
         lambda edition, analysis=None: {"adaptation_target": "B2", "adaptation_blocker": ""},
     )
     return analysis_run
@@ -749,8 +749,8 @@ def passing_difficulty(monkeypatch):
 def test_the_floor_is_recorded_only_from_editions_that_pass_both_gates(
     adaptation, passing_difficulty, monkeypatch
 ):
-    from almonium_book_processor.catalog.publication import publish_to_almonium
-    from almonium_book_processor.catalog.services import dismiss_text_quality_finding
+    from almonium_studio.catalog.publication import publish_to_almonium
+    from almonium_studio.catalog.services import dismiss_text_quality_finding
 
     work = adaptation.work
     refresh_adaptation_floor(work)
@@ -775,7 +775,7 @@ def test_the_floor_is_recorded_only_from_editions_that_pass_both_gates(
 
     sent = {}
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.publication._signed_post",
+        "almonium_studio.catalog.publication._signed_post",
         lambda path, payload, failure: sent.update(payload) or {"bookId": "b"},
     )
     publish_to_almonium(adaptation)
@@ -801,7 +801,7 @@ def test_a_promoted_work_keeps_the_floor_it_arrived_with(adaptation, passing_dif
 
 
 def test_the_bundle_carries_the_floor():
-    from almonium_book_processor.catalog.promotion import BUNDLE_SCHEMA_VERSION, WORK_FIELDS
+    from almonium_studio.catalog.promotion import BUNDLE_SCHEMA_VERSION, WORK_FIELDS
 
     assert "adapts_to" in WORK_FIELDS and "adaptation_evidence" in WORK_FIELDS
     assert BUNDLE_SCHEMA_VERSION >= 4
@@ -863,7 +863,7 @@ def test_the_pages_offer_the_next_probe_and_the_audit(client, source):
 
 
 def test_a_probe_can_be_backfilled_from_pilots_judged_and_audited_by_scripts(source):
-    from almonium_book_processor.catalog.adaptation_floor import backfill_probe
+    from almonium_studio.catalog.adaptation_floor import backfill_probe
 
     with pytest.raises(ValueError, match="No B1 pilot"):
         backfill_probe(source, "B1")
@@ -871,7 +871,7 @@ def test_a_probe_can_be_backfilled_from_pilots_judged_and_audited_by_scripts(sou
     pilots = [_pilot(source, "B1", chapter) for chapter in chapters[:2]]
     judge_standalone_pilot(pilots[0].id, judge=Judge("B2"), auditor=Auditor())
     # The second pilot was judged, and audited by a script that wrote its own ledger row.
-    from almonium_book_processor.catalog.pilot_difficulty import assess_pilot
+    from almonium_studio.catalog.pilot_difficulty import assess_pilot
 
     assess_pilot(pilots[1].id, provider=Judge("B1"))
     with pytest.raises(ValueError, match="never audited"):
@@ -894,8 +894,8 @@ def test_a_probe_can_be_backfilled_from_pilots_judged_and_audited_by_scripts(sou
 
 
 def test_excerpts_mark_the_sentence_around_the_quote():
-    from almonium_book_processor.catalog.fidelity_audit import excerpt
-    from almonium_book_processor.catalog.templatetags.catalog_extras import mark_excerpt
+    from almonium_studio.catalog.fidelity_audit import excerpt
+    from almonium_studio.catalog.templatetags.catalog_extras import mark_excerpt
 
     text = "First sentence. Ere dawn, he departed. He was afraid! Last one."
     assert excerpt(text, "“he departed”") == ("Ere dawn, ", "he departed", ".")
@@ -911,7 +911,7 @@ def test_excerpts_mark_the_sentence_around_the_quote():
 
 
 def test_a_dismissal_can_be_reopened_and_an_unplaceable_finding_closed_by_hand(adaptation):
-    from almonium_book_processor.catalog.services import (
+    from almonium_studio.catalog.services import (
         apply_finding_with_block_text,
         dismiss_text_quality_finding,
         reopen_text_quality_finding,
@@ -949,8 +949,8 @@ def test_a_dismissal_can_be_reopened_and_an_unplaceable_finding_closed_by_hand(a
 
 
 def test_the_change_preview_shows_what_the_sentence_becomes():
-    from almonium_book_processor.catalog.fidelity_audit import change_preview
-    from almonium_book_processor.catalog.templatetags.catalog_extras import (
+    from almonium_studio.catalog.fidelity_audit import change_preview
+    from almonium_studio.catalog.templatetags.catalog_extras import (
         change_preview as tag,
     )
 
@@ -991,7 +991,7 @@ def test_the_change_preview_shows_what_the_sentence_becomes():
 def test_a_hand_edit_leaves_the_audit_stale_and_prices_the_re_read(
     adaptation, django_capture_on_commit_callbacks
 ):
-    from almonium_book_processor.catalog.services import apply_text_quality_finding
+    from almonium_studio.catalog.services import apply_text_quality_finding
 
     reviewer = get_user_model().objects.create_user("editor", is_staff=True)
     run = queue_edition_audit(adaptation.id)
@@ -1017,7 +1017,7 @@ def test_a_hand_edit_leaves_the_audit_stale_and_prices_the_re_read(
 
 
 def test_applying_one_finding_keeps_its_neighbour_on_the_block_placeable(adaptation):
-    from almonium_book_processor.catalog.services import apply_fidelity_findings
+    from almonium_studio.catalog.services import apply_fidelity_findings
 
     reviewer = get_user_model().objects.create_user("editor", is_staff=True)
     run = queue_edition_audit(adaptation.id)
@@ -1067,8 +1067,8 @@ def test_an_edition_audited_by_two_auditors_queues_what_they_raised_and_said(
     assert findings["c2.b1"].evidence["raised_by"] == ["claude-opus-5-5"]
     # nothing material is open, so the fidelity gate is not held
     assert audit.summary["review"]["counts"]["material"] == 0
-    from almonium_book_processor.catalog.fidelity_audit import fidelity_gate
-    from almonium_book_processor.catalog.services import apply_fidelity_findings
+    from almonium_studio.catalog.fidelity_audit import fidelity_gate
+    from almonium_studio.catalog.services import apply_fidelity_findings
 
     assert audit_context(adaptation)["fidelity_audit_state"] == "current"
     assert fidelity_gate(adaptation)[0] is True
@@ -1080,7 +1080,7 @@ def test_an_edition_audited_by_two_auditors_queues_what_they_raised_and_said(
 
 
 def test_a_correction_that_would_repeat_the_sentence_beside_it_is_not_ready_to_apply():
-    from almonium_book_processor.catalog.fidelity_audit import repeats_text
+    from almonium_studio.catalog.fidelity_audit import repeats_text
 
     # the auditor quoted the second sentence and wrote a correction that takes in the first
     text = (
@@ -1137,7 +1137,7 @@ def test_such_a_correction_is_queued_for_a_hand_edit_not_for_one_click(adaptatio
 
 
 def _analysed(adaptation, level):
-    from almonium_book_processor.catalog.chapter_analysis import analyze_chapters, queue_analysis
+    from almonium_studio.catalog.chapter_analysis import analyze_chapters, queue_analysis
 
     analysis = queue_analysis(str(adaptation.id))
     analyze_chapters(str(analysis.id), provider=Judge(level))
@@ -1147,8 +1147,8 @@ def _analysed(adaptation, level):
 def test_the_judges_wording_level_is_the_adaptations_where_they_read_the_current_text(
     adaptation,
 ):
-    from almonium_book_processor.catalog.adaptation_quality import adaptation_quality
-    from almonium_book_processor.catalog.adaptation_wording import check_edition, wording_levels
+    from almonium_studio.catalog.adaptation_quality import adaptation_quality
+    from almonium_studio.catalog.adaptation_wording import check_edition, wording_levels
 
     # the library's chapter analysis reads every chapter above the B2 target
     _analysed(adaptation, "C1")
@@ -1176,13 +1176,13 @@ def test_the_judges_wording_level_is_the_adaptations_where_they_read_the_current
 def test_a_chapter_read_above_the_target_is_revised_and_applied_only_at_the_target(
     adaptation, monkeypatch
 ):
-    from almonium_book_processor.catalog.adaptation_wording import (
+    from almonium_studio.catalog.adaptation_wording import (
         check_chapter,
         revise_chapter,
     )
 
     monkeypatch.setattr(
-        "almonium_book_processor.catalog.tasks.reassess_applied_pilot.delay", lambda _: None
+        "almonium_studio.catalog.tasks.reassess_applied_pilot.delay", lambda _: None
     )
     chapter = adaptation.chapters.get(sequence=1)
     verdict = check_chapter(adaptation, chapter, provider=Judge("C1"))
@@ -1262,8 +1262,8 @@ def test_the_difficulty_review_item_clears_when_the_judges_read_every_chapter_at
 ):
     from django.core.management import call_command
 
-    from almonium_book_processor.catalog.adaptation_quality import DIFFICULTY_WARNING
-    from almonium_book_processor.catalog.adaptation_wording import check_edition
+    from almonium_studio.catalog.adaptation_quality import DIFFICULTY_WARNING
+    from almonium_studio.catalog.adaptation_wording import check_edition
 
     # the library's chapter analysis reads the book above its target and opens the item
     _analysed(adaptation, "C1")
@@ -1279,7 +1279,7 @@ def test_the_difficulty_review_item_clears_when_the_judges_read_every_chapter_at
 
 
 def test_only_the_paragraphs_the_judges_cited_are_rewritten(adaptation):
-    from almonium_book_processor.catalog.adaptation_wording import check_chapter, spot_fix_chapter
+    from almonium_studio.catalog.adaptation_wording import check_chapter, spot_fix_chapter
 
     chapter = adaptation.chapters.get(sequence=1)
     check_chapter(adaptation, chapter, provider=CitingJudge("C1"))
@@ -1312,7 +1312,7 @@ def test_only_the_paragraphs_the_judges_cited_are_rewritten(adaptation):
 
 
 def test_a_rewrite_that_lost_most_of_the_paragraph_is_not_written_in(adaptation):
-    from almonium_book_processor.catalog.adaptation_wording import check_chapter, spot_fix_chapter
+    from almonium_studio.catalog.adaptation_wording import check_chapter, spot_fix_chapter
 
     chapter = adaptation.chapters.get(sequence=1)
     check_chapter(adaptation, chapter, provider=CitingJudge("C1"))
@@ -1324,7 +1324,7 @@ def test_a_rewrite_that_lost_most_of_the_paragraph_is_not_written_in(adaptation)
 
 
 def test_a_chapter_the_judges_read_at_the_target_has_nothing_to_mend(adaptation):
-    from almonium_book_processor.catalog.adaptation_wording import check_chapter, spot_fix_chapter
+    from almonium_studio.catalog.adaptation_wording import check_chapter, spot_fix_chapter
 
     chapter = adaptation.chapters.get(sequence=1)
     check_chapter(adaptation, chapter, provider=CitingJudge("B2"))
@@ -1337,12 +1337,12 @@ def test_a_chapter_the_judges_read_at_the_target_has_nothing_to_mend(adaptation)
 def test_a_corrected_phrase_keeps_the_judges_reading_and_a_rewritten_chapter_does_not(
     adaptation, django_capture_on_commit_callbacks
 ):
-    from almonium_book_processor.catalog.adaptation_wording import (
+    from almonium_studio.catalog.adaptation_wording import (
         carry_wording_forward,
         check_edition,
         wording_levels,
     )
-    from almonium_book_processor.catalog.services import revise_block_text
+    from almonium_studio.catalog.services import revise_block_text
 
     reviewer = get_user_model().objects.create_user("phrase-editor", is_staff=True)
     # a real chapter is pages long; one corrected phrase is a sliver of it
@@ -1417,7 +1417,7 @@ def test_a_corrected_phrase_keeps_the_judges_reading_and_a_rewritten_chapter_doe
 
 
 def test_a_reading_that_failed_starts_again_after_another_chapter_changed(adaptation):
-    from almonium_book_processor.catalog.adaptation_wording import check_chapter
+    from almonium_studio.catalog.adaptation_wording import check_chapter
 
     first = adaptation.chapters.get(sequence=1)
 
@@ -1436,12 +1436,12 @@ def test_a_reading_that_failed_starts_again_after_another_chapter_changed(adapta
 
 
 def test_only_the_windows_read_above_the_target_are_mended(adaptation):
-    from almonium_book_processor.catalog.adaptation_wording import (
+    from almonium_studio.catalog.adaptation_wording import (
         WORDING_VERSION,
         citations,
         text_hash,
     )
-    from almonium_book_processor.catalog.chapter_analysis import chapter_blocks
+    from almonium_studio.catalog.chapter_analysis import chapter_blocks
 
     chapter = adaptation.chapters.get(sequence=1)
 
@@ -1476,12 +1476,12 @@ def test_only_the_windows_read_above_the_target_are_mended(adaptation):
 def test_a_phrase_level_fix_carries_the_difficulty_verdict_forward(
     adaptation, django_capture_on_commit_callbacks
 ):
-    from almonium_book_processor.catalog.chapter_analysis import (
+    from almonium_studio.catalog.chapter_analysis import (
         analysis_context,
         analyze_chapters,
         queue_analysis,
     )
-    from almonium_book_processor.catalog.services import apply_fidelity_findings, revise_block_text
+    from almonium_studio.catalog.services import apply_fidelity_findings, revise_block_text
 
     reviewer = get_user_model().objects.create_user("editor", is_staff=True)
     # A real chapter is paragraphs long; one corrected phrase is a sliver of it.
@@ -1550,7 +1550,7 @@ def test_a_phrase_level_fix_carries_the_difficulty_verdict_forward(
 
 
 def test_both_sides_show_the_sentences_that_hold_any_quoted_words():
-    from almonium_book_processor.catalog.fidelity_audit import side_excerpt
+    from almonium_studio.catalog.fidelity_audit import side_excerpt
 
     source = (
         "Earlier words. You cannot contest the benefit I shall confer "
@@ -1578,7 +1578,7 @@ def test_both_sides_show_the_sentences_that_hold_any_quoted_words():
 
 
 def test_a_correction_written_for_the_whole_clause_replaces_the_whole_clause():
-    from almonium_book_processor.catalog.fidelity_audit import replacement_span, usable_suggestion
+    from almonium_studio.catalog.fidelity_audit import replacement_span, usable_suggestion
 
     def applied(text, quote, fix):
         start = text.index(quote)
@@ -1636,7 +1636,7 @@ UK_ADAPTED = "Він вийшов у дорогу ще до світанку, і
 
 
 def test_an_english_correction_for_a_ukrainian_edition_fails_the_audit(source):
-    from almonium_book_processor.ai.output_language import OutputLanguageError
+    from almonium_studio.ai.output_language import OutputLanguageError
 
     source.language = "uk"
     source.save(update_fields=["language"])
@@ -1675,7 +1675,7 @@ def test_an_english_correction_for_a_ukrainian_edition_fails_the_audit(source):
 
 
 def test_a_block_read_as_the_right_language_with_modest_confidence_passes_the_gate():
-    from almonium_book_processor.ai.output_language import (
+    from almonium_studio.ai.output_language import (
         OutputLanguageError,
         validate_output_language,
     )
@@ -1709,7 +1709,7 @@ def test_a_level_a_production_dropped_stays_not_reached_on_the_ladder(source):
 def test_a_translated_paragraph_both_editors_fault_is_rewritten_for_its_meaning(adaptation):
     from types import SimpleNamespace
 
-    from almonium_book_processor.catalog.adaptation_wording import repair_translation_chapter
+    from almonium_studio.catalog.adaptation_wording import repair_translation_chapter
 
     chapter = adaptation.chapters.get(sequence=1)
     fixer = SpotFixer("Before dawn, he had already gone.")

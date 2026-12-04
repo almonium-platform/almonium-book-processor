@@ -4,9 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from almonium_book_processor.catalog.models import AIRun, Chapter, ContentBlock, Edition, Work
-from almonium_book_processor.catalog.parallel_content import inherited_pairs, inherited_payload
-from almonium_book_processor.catalog.sentence_alignment import (
+from almonium_studio.catalog.models import AIRun, Chapter, ContentBlock, Edition, Work
+from almonium_studio.catalog.parallel_content import inherited_pairs, inherited_payload
+from almonium_studio.catalog.sentence_alignment import (
     generate_sentence_preview,
     validate_mapping,
 )
@@ -98,7 +98,7 @@ def test_identical_sentences_need_no_paid_alignment(pair, monkeypatch):
     p, s = pair
     s.blocks.update(text=p.blocks.get().text)
     monkeypatch.setattr(
-        "almonium_book_processor.ai.gateway.provider",
+        "almonium_studio.ai.gateway.provider",
         lambda seat: pytest.fail("Identical text must not call AI"),
     )
     generate_sentence_preview(str(p.id), str(s.id), 11)
@@ -126,7 +126,7 @@ def test_failed_output_is_recorded_and_retryable(monkeypatch, pair):
         def respond(self, body):
             return {"id": "failed-output", "output": []}
 
-    monkeypatch.setattr("almonium_book_processor.ai.gateway.provider", lambda seat: Fake())
+    monkeypatch.setattr("almonium_studio.ai.gateway.provider", lambda seat: Fake())
     p, s = pair
     for _ in range(2):
         with pytest.raises(ValueError):
@@ -163,7 +163,7 @@ def test_paid_preview_cached_and_invalidated(monkeypatch, pair):
                 ],
             }
 
-    monkeypatch.setattr("almonium_book_processor.ai.gateway.provider", lambda seat: Fake())
+    monkeypatch.setattr("almonium_studio.ai.gateway.provider", lambda seat: Fake())
     p, s = pair
     generate_sentence_preview(str(p.id), str(s.id), 11)
     generate_sentence_preview(str(p.id), str(s.id), 11)
@@ -176,7 +176,7 @@ def test_paid_preview_cached_and_invalidated(monkeypatch, pair):
 
 
 def test_each_sentence_group_is_one_row_and_weak_ones_are_marked():
-    from almonium_book_processor.catalog.sentence_rows import block_rows, chapter_rows
+    from almonium_studio.catalog.sentence_rows import block_rows, chapter_rows
 
     block = {
         "primary_block_id": "c9.p2",

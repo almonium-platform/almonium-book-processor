@@ -9,12 +9,12 @@ from decimal import Decimal
 import numpy as np
 import pytest
 
-from almonium_book_processor.catalog.models import PipelineRun
-from almonium_book_processor.catalog.offline_sentence_alignment import (
+from almonium_studio.catalog.models import PipelineRun
+from almonium_studio.catalog.offline_sentence_alignment import (
     queue_alignment,
     run_alignment,
 )
-from almonium_book_processor.processing import nlp, remote_embeddings
+from almonium_studio.processing import nlp, remote_embeddings
 from tests.catalog.test_sentence_alignment import pair  # noqa: F401
 
 pytestmark = pytest.mark.django_db
@@ -129,7 +129,7 @@ def test_past_the_budget_the_run_embeds_on_the_worker(pair, stack, settings):  #
 def test_a_failed_run_keeps_what_it_paid_modal_on_record(pair, stack, monkeypatch):  # noqa: F811
     _, sent = stack
     p, s = pair
-    from almonium_book_processor.catalog import offline_sentence_alignment
+    from almonium_studio.catalog import offline_sentence_alignment
 
     def broken(*args, **kwargs):
         raise RuntimeError("worker lost the database")
