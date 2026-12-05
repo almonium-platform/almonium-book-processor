@@ -123,24 +123,24 @@ def test_a_call_to_the_service_is_signed_like_a_publication(monkeypatch):
     monkeypatch.setattr(answer_wanted.requests, "post", post)
 
     assert answer_wanted.take("http://dictionary/v1/", "secret") == [WANTED]
-    assert sent["url"] == "http://dictionary/v1/internal/lexicon/wanted/take" and sent["data"] == b'{"limit":1,"hold":0}'
+    assert sent["url"] == "http://dictionary/v1/internal/lexicon/wanted/take" and sent["data"] == b'{"limit":1}'
     stamp = sent["headers"]["X-Almonium-Studio-Timestamp"]
     assert sent["headers"]["X-Almonium-Studio-Signature"] == hmac.new(b"secret", f"{stamp}.".encode() + sent["data"], hashlib.sha256).hexdigest()
 
 
-def test_the_request_for_the_next_word_is_held_open_by_the_service(monkeypatch):
+def test_the_wait_for_the_next_word_is_held_open_by_the_service_and_takes_nothing(monkeypatch):
     sent = {}
 
     class Answer:
         status_code = 200
 
         def json(self):
-            return {"words": []}
+            return {"waiting": True}
 
-    monkeypatch.setattr(answer_wanted.requests, "post", lambda url, data, headers, timeout: sent.update(data=data, timeout=timeout) or Answer())
+    monkeypatch.setattr(answer_wanted.requests, "post", lambda url, data, headers, timeout: sent.update(url=url, data=data, timeout=timeout) or Answer())
 
-    assert answer_wanted.take("http://dictionary/v1", "secret", hold=answer_wanted.HOLD) == []
-    assert json.loads(sent["data"]) == {"limit": 1, "hold": 25}
+    assert answer_wanted.wait_for_one("http://dictionary/v1", "secret") is True
+    assert sent["url"].endswith("/internal/lexicon/wanted/wait") and json.loads(sent["data"]) == {"hold": 25}
     assert sent["timeout"] > answer_wanted.HOLD  # the request outlives the hold, or every quiet half minute would read as a failure
 
 
@@ -211,3 +211,35 @@ def test_a_service_that_is_away_is_asked_again_and_the_wait_grows():
         answer_wanted.serve(take_some, lambda wanted: None, parallel=3, pause=pauses.append)
 
     assert calls == [3, 3, 3] and pauses == [2, 4]
+
+
+def test_with_nothing_to_take_the_wait_is_held_and_the_word_is_taken_by_a_request_of_its_own():
+    said, done = [], []
+
+    def take_some(free):
+        said.append("take")
+        if said.count("take") == 2:
+            return [{"id": "a", "language": "en", "word": "lollygag"}]
+        if said.count("take") == 3:
+            raise KeyboardInterrupt  # the test's way out of a loop that otherwise never ends
+        return []
+
+    with pytest.raises(KeyboardInterrupt):
+        answer_wanted.serve(take_some, lambda wanted: done.append(wanted["word"]), parallel=1, wait_for_some=lambda: said.append("wait"))
+
+    assert said == ["take", "wait", "take", "take"] and done == ["lollygag"]
+
+
+def test_a_service_that_does_not_hold_the_wait_is_not_asked_without_pause():
+    pauses, takes = [], []
+
+    def take_some(free):
+        takes.append(free)
+        if len(takes) == 4:
+            raise KeyboardInterrupt
+        return []
+
+    with pytest.raises(KeyboardInterrupt):
+        answer_wanted.serve(take_some, lambda wanted: None, parallel=1, pause=pauses.append)
+
+    assert pauses == [2, 2]  # the first quick answer may be a word that came between the two requests; after it, a pause

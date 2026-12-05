@@ -2504,8 +2504,14 @@ looked at the list every five seconds, started the writer program for each word,
 in the `asks` container behind the list writers', and the reader's screen asked every six seconds.
 A reader's word now has a way of its own, as a book a reader opens has the `live` queue:
 
-- The service holds the program's request for the next word open and answers it the moment a
-  lookup wants one (`"hold": 25` seconds, then it is sent again).
+- With no word to take, the program's request (`wanted/wait`, `"hold": 25` seconds, then it is
+  sent again) is held open by the service and answered the moment a lookup wants one. It only says
+  that a word waits; the program then takes the word with `wanted/take`, which is answered at
+  once. Until the afternoon of 5 December the held request handed the words out itself, and a
+  request can outlive whoever sent it: the program was restarted, a reader asked for
+  *tatterdemalion* twenty seconds later, the service handed it to the old program's still-open
+  request, and the word sat taken with nobody writing it until the service handed it out again
+  fifteen minutes on. A word is now only handed to a program that asked a moment ago.
 - The writer is loaded once in the program. A language's tables (the gate's index and the
   spellings the written entries cover) take six seconds or more to read and 200 to 400 MB, so
   English is read when the program starts and another language at its first word, and each stays
@@ -2529,9 +2535,8 @@ A reader's word now has a way of its own, as a book a reader opens has the `live
   published or given up.
 
 Where a reader's word waits when more come than there are places: on the service's list, not in
-RabbitMQ. One row there stands for every reader who asked for the word, the screen is told from it
-how the word stands; a message in a queue can do neither of
-that. RabbitMQ only hands a call to a free process of the worker, so it never holds more calls
+RabbitMQ. One row there stands for every reader who asked for the word, and the screen is told from it
+how the word stands; a message in a queue can do neither. RabbitMQ only hands a call to a free process of the worker, so it never holds more calls
 than the program has places.
 
 What is still a timer: the quarter-second look for the gateway's answer, and the fifteen minutes

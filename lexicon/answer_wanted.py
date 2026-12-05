@@ -17,8 +17,11 @@ here, each call goes to the studio's queue for live requests, and its worker sta
 limit. A word past that stays on the service's list, where one row stands for every reader who asked and the
 screen can be told how it stands; the queue only hands a call to a free process.
 
-Nothing here asks on a timer. The request for the next word is held open by the service and answered the moment a
-reader's lookup wants one; with nothing wanted it comes back empty after HOLD seconds and is sent again.
+Nothing here asks on a timer. With no word to take, a request is held open by the service and answered the moment
+a reader's lookup wants one (after HOLD seconds when none does, and it is sent again). That request only says that a
+word waits: the word is taken with a request of its own, answered at once. A held request that handed words out
+handed one to a program that had been restarted while it waited (5 December 2026), and that word sat taken, with
+nobody writing it, for the service's fifteen minutes.
 
 The ordinary passes still come by: the written entry is shared by the data sync, and the next ingest reads it
 beside every other word (which lexemes are one word under two spellings is a question about all of them) and
@@ -52,8 +55,8 @@ HEADWORDS = HERE / "headwords"
 LIST = "wanted"  # the set a wanted word's entry is written under (its meta.json says so)
 WANTED = "/internal/lexicon/wanted"
 TIMEOUT = 60
-HOLD = 25  # seconds the service keeps the request for the next word open; it answers the moment one is wanted
-UNHELD_PAUSE = 2  # a service that answered "nothing" at once did not hold the request: wait this long, then ask again
+HOLD = 25  # seconds the service keeps the wait for the next word open; it answers the moment one is wanted
+UNHELD_PAUSE = 2  # a service that answered at once, twice running, with no word to take did not hold the wait: pause
 
 
 class Refused(Exception):
@@ -83,10 +86,15 @@ def post(backend, secret, path, payload):
     return response.json()
 
 
-def take(backend, secret, limit=1, hold=0):
-    """The oldest wanted words, now this writer's: [{"id", "language", "word"}]. With none wanted the service keeps
-    the request open for `hold` seconds and answers the moment one is."""
-    return post(backend, secret, f"{WANTED}/take", {"limit": limit, "hold": hold})["words"]
+def take(backend, secret, limit=1):
+    """The oldest wanted words, now this writer's: [{"id", "language", "word"}], answered at once."""
+    return post(backend, secret, f"{WANTED}/take", {"limit": limit})["words"]
+
+
+def wait_for_one(backend, secret, hold=HOLD):
+    """Held open by the service until a word waits for a writer, `hold` seconds at most. It hands out nothing, so
+    whoever sent it may be gone by the time it is answered and no word is lost."""
+    return post(backend, secret, f"{WANTED}/wait", {"hold": hold})["waiting"]
 
 
 def refuse(backend, secret, wanted_id, reason):
@@ -240,11 +248,12 @@ def answer(backend, secret, wanted, model, effort):
         return f"{lang} {word}: left for another try: {why}"
 
 
-def serve(take_some, answer_one, parallel, once=False, pause=time.sleep):
+def serve(take_some, answer_one, parallel, once=False, pause=time.sleep, wait_for_some=lambda: None):
     """Take wanted words as places free and answer each in a place of its own, `parallel` side by side.
-    take_some(n) asks the service for up to n words (held open while none is wanted); answer_one(word) writes and
-    publishes one. With `once`, what is wanted now is answered and this ends."""
-    in_hand, unanswered = set(), 0
+    take_some(n) asks the service for up to n words and is answered at once; with none to take, wait_for_some() is
+    held by the service until one is wanted; answer_one(word) writes and publishes one. With `once`, what is wanted
+    now is answered and this ends."""
+    in_hand, unanswered, idle = set(), 0, False
     with ThreadPoolExecutor(parallel) as places:
         while True:
             in_hand = {word for word in in_hand if not word.done()}
@@ -252,9 +261,13 @@ def serve(take_some, answer_one, parallel, once=False, pause=time.sleep):
             if free == 0:
                 wait(in_hand, return_when=FIRST_COMPLETED)
                 continue
-            asked = time.time()
+            unheld = False
             try:
                 words = take_some(free)
+                if not words and not once:
+                    asked = time.time()
+                    wait_for_some()
+                    unheld = time.time() - asked < UNHELD_PAUSE
                 unanswered = 0
             except (requests.RequestException, RuntimeError) as unreachable:
                 if once:
@@ -268,8 +281,9 @@ def serve(take_some, answer_one, parallel, once=False, pause=time.sleep):
             in_hand |= {places.submit(answer_one, wanted) for wanted in words}
             if once:
                 return
-            if not words and time.time() - asked < UNHELD_PAUSE:
+            if unheld and idle:
                 pause(UNHELD_PAUSE)
+            idle = not words
 
 
 def main():
@@ -296,7 +310,8 @@ def main():
             print(f"{wanted.get('language')} {wanted.get('word')}: left for another try: {type(broken).__name__}: {str(broken)[:300]}", flush=True)
 
     try:
-        serve(lambda free: take(a.backend, secret, limit=free, hold=0 if a.once else HOLD), answer_one, max(1, a.parallel), once=a.once)
+        serve(lambda free: take(a.backend, secret, limit=free), answer_one, max(1, a.parallel), once=a.once,
+              wait_for_some=lambda: wait_for_one(a.backend, secret))
     except (requests.RequestException, RuntimeError) as unreachable:
         sys.exit(f"the dictionary service did not answer: {unreachable}")
 

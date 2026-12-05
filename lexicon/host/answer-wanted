@@ -8,8 +8,7 @@ so the reader who waits sees it in a minute or two and not after the five-minute
 (docs/LEXICON.md, "Entries written on request"). This starts that program and stays with it.
 
 The paid calls go where this host's writers send theirs: production's studio, whose capped `asks`
-container answers them and whose dashboard switches hold them. The service hands out no more than
-its daily allowance of words. The gateway's address and the secret are read from production's
+container answers them and whose dashboard switches hold them. The gateway's address and the secret are read from production's
 running studio container when this starts; the secret is never written down or printed. Without
 them nothing is taken from the list: this waits and looks for the container again.
 """
