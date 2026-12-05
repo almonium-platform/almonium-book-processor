@@ -12,6 +12,11 @@ the service for the oldest of them, a word at a time, and for each:
   against the schema;
 - publishes that one entry to the service, which closes the request and shows the reader the entry.
 
+Several words are written side by side (--parallel): as many are taken from the list as there are free places
+here, each call goes to the studio's queue for live requests, and its worker starts a process for each up to its own
+limit. A word past that stays on the service's list, where one row stands for every reader who asked and the
+screen can be told how it stands; the queue only hands a call to a free process.
+
 Nothing here asks on a timer. The request for the next word is held open by the service and answered the moment a
 reader's lookup wants one; with nothing wanted it comes back empty after HOLD seconds and is sent again.
 
@@ -33,7 +38,9 @@ import hmac
 import json
 import os
 import sys
+import threading
 import time
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -121,26 +128,29 @@ def written(lang, word):
 
 
 _writer = {"systems": {}}  # the writer, and the writer's rules for each language whose tables are loaded
+_loading = threading.Lock()  # two words of a language not read yet read its tables once
+_deriving = threading.Lock()  # the model calls run side by side; deriving a clean entry is quick and done one at a time
 
 
 def writer_for(lang):
     """The dictionary's writer, loaded once, with the language's tables in hand: the gate's (Wiktionary's index) and
     the spellings the written entries cover. Reading them takes six seconds or more for a language and some 200 to
     400 MB, so a language read once stays, and English is read when the program starts (warm)."""
-    if "module" not in _writer:
-        import claude_code_writer
+    with _loading:
+        if "module" not in _writer:
+            import claude_code_writer
 
-        claude_code_writer.LIVE = True  # the call goes to the gateway's live line and is not waited out when held
-        claude_code_writer.REWRITE_OLDER = True  # a word with only an older entry is written afresh: a reader waits
-        _writer["module"] = claude_code_writer
-    if lang not in _writer["systems"]:
-        import lemma_gate
-        from prompting import system_prompt
+            claude_code_writer.LIVE = True  # the call goes to the gateway's live line and is not waited out when held
+            claude_code_writer.REWRITE_OLDER = True  # a word with only an older entry is written afresh: a reader waits
+            _writer["module"] = claude_code_writer
+        if lang not in _writer["systems"]:
+            import lemma_gate
+            from prompting import system_prompt
 
-        lemma_gate.require([lang])
-        lemma_gate.covered(lang, "")
-        _writer["systems"][lang] = system_prompt(lang)
-    return _writer["module"], _writer["systems"][lang]
+            lemma_gate.require([lang])
+            lemma_gate.covered(lang, "")
+            _writer["systems"][lang] = system_prompt(lang)
+        return _writer["module"], _writer["systems"][lang]
 
 
 def warm(langs):
@@ -210,11 +220,13 @@ def answer(backend, secret, wanted, model, effort):
     try:
         if not fit_for_a_file(word):
             raise Refused("not a word an entry file can be named after")
-        publication = derive(lang, word)  # written already and not published yet: no second call is paid
+        with _deriving:
+            publication = derive(lang, word)  # written already and not published yet: no second call is paid
         said = ""
         if publication is None:
             said = write(lang, word, model, effort)
-            publication = derive(lang, word)
+            with _deriving:
+                publication = derive(lang, word)
         if publication is None:
             if said == "gated":
                 raise Refused("the writers' gate stops it: Wiktionary does not have it as a word of its own")
@@ -228,13 +240,46 @@ def answer(backend, secret, wanted, model, effort):
         return f"{lang} {word}: left for another try: {why}"
 
 
+def serve(take_some, answer_one, parallel, once=False, pause=time.sleep):
+    """Take wanted words as places free and answer each in a place of its own, `parallel` side by side.
+    take_some(n) asks the service for up to n words (held open while none is wanted); answer_one(word) writes and
+    publishes one. With `once`, what is wanted now is answered and this ends."""
+    in_hand, unanswered = set(), 0
+    with ThreadPoolExecutor(parallel) as places:
+        while True:
+            in_hand = {word for word in in_hand if not word.done()}
+            free = parallel - len(in_hand)
+            if free == 0:
+                wait(in_hand, return_when=FIRST_COMPLETED)
+                continue
+            asked = time.time()
+            try:
+                words = take_some(free)
+                unanswered = 0
+            except (requests.RequestException, RuntimeError) as unreachable:
+                if once:
+                    raise
+                # a rollout of the service cuts the held request: ask again soon, and less often while it stays away
+                unanswered += 1
+                again = min(60, 2 * unanswered)
+                print(f"the dictionary service did not answer ({str(unreachable)[:200]}); asking again in {again} s", flush=True)
+                pause(again)
+                continue
+            in_hand |= {places.submit(answer_one, wanted) for wanted in words}
+            if once:
+                return
+            if not words and time.time() - asked < UNHELD_PAUSE:
+                pause(UNHELD_PAUSE)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--backend", default="http://localhost:9996/v1", help="the dictionary service")
     ap.add_argument("--model", default="claude-opus-5-5")
     ap.add_argument("--effort", default="high")
-    ap.add_argument("--once", action="store_true", help="answer what is wanted now, at most one word, and end")
+    ap.add_argument("--once", action="store_true", help="answer what is wanted now and end")
     ap.add_argument("--warm", default="en", help="languages whose tables are read at the start, comma-separated; the others are read at their first word")
+    ap.add_argument("--parallel", type=int, default=1, help="words written side by side: no more than the processes of the worker that answers live requests")
     a = ap.parse_args()
     sys.path.insert(0, str(HERE))
     os.chdir(HERE.parent)  # the gate reads its tables from lexicon/ under the checkout
@@ -243,30 +288,17 @@ def main():
     secret = publisher_secret()
     if not a.once:
         warm([lang for lang in a.warm.split(",") if lang])
-    unanswered = 0
-    while True:
-        asked = time.time()
+
+    def answer_one(wanted):
         try:
-            words = take(a.backend, secret, hold=0 if a.once else HOLD)
-            unanswered = 0
-        except (requests.RequestException, RuntimeError) as unreachable:
-            if a.once:
-                sys.exit(f"the dictionary service did not answer: {unreachable}")
-            # a rollout of the service cuts the held request: ask again soon, and less often while it stays away
-            unanswered += 1
-            again = min(60, 2 * unanswered)
-            print(f"the dictionary service did not answer ({str(unreachable)[:200]}); asking again in {again} s", flush=True)
-            time.sleep(again)
-            continue
-        for wanted in words:
-            try:
-                print(answer(a.backend, secret, wanted, a.model, a.effort), flush=True)
-            except Exception as broken:  # one word's trouble is not the next word's: the service hands it out again
-                print(f"{wanted.get('language')} {wanted.get('word')}: left for another try: {type(broken).__name__}: {str(broken)[:300]}", flush=True)
-        if a.once:
-            return
-        if not words and time.time() - asked < UNHELD_PAUSE:
-            time.sleep(UNHELD_PAUSE)
+            print(answer(a.backend, secret, wanted, a.model, a.effort), flush=True)
+        except Exception as broken:  # one word's trouble is not the next word's: the service hands it out again
+            print(f"{wanted.get('language')} {wanted.get('word')}: left for another try: {type(broken).__name__}: {str(broken)[:300]}", flush=True)
+
+    try:
+        serve(lambda free: take(a.backend, secret, limit=free, hold=0 if a.once else HOLD), answer_one, max(1, a.parallel), once=a.once)
+    except (requests.RequestException, RuntimeError) as unreachable:
+        sys.exit(f"the dictionary service did not answer: {unreachable}")
 
 
 if __name__ == "__main__":

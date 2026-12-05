@@ -177,3 +177,37 @@ def test_the_writer_is_loaded_once_and_its_call_is_not_waited_out(monkeypatch):
     assert calls[0] == ("claude-opus-5-5", "high", "en", "rules for en", "doomscroll", "wanted")
     with pytest.raises(answer_wanted.Later, match="the gateway holds the call: Claude is off"):
         answer_wanted.write("de", "held", "claude-opus-5-5", "high")
+
+
+def test_words_are_written_side_by_side_and_no_more_are_taken_than_there_are_places():
+    import threading
+
+    together = threading.Barrier(2, timeout=5)  # both answers must be in hand at once, or this breaks
+    asked, done = [], []
+
+    def take_some(free):
+        asked.append(free)
+        return [{"id": "a", "language": "en", "word": "lollygag"}, {"id": "b", "language": "en", "word": "flummox"}][:free]
+
+    def answer_one(wanted):
+        together.wait()
+        done.append(wanted["word"])
+
+    answer_wanted.serve(take_some, answer_one, parallel=2, once=True)
+
+    assert asked == [2] and sorted(done) == ["flummox", "lollygag"]
+
+
+def test_a_service_that_is_away_is_asked_again_and_the_wait_grows():
+    pauses, calls = [], []
+
+    def take_some(free):
+        calls.append(free)
+        if len(calls) <= 2:
+            raise answer_wanted.requests.ConnectionError("cut by a rollout")
+        raise KeyboardInterrupt  # the test's way out of a loop that otherwise never ends
+
+    with pytest.raises(KeyboardInterrupt):
+        answer_wanted.serve(take_some, lambda wanted: None, parallel=3, pause=pauses.append)
+
+    assert calls == [3, 3, 3] and pauses == [2, 4]

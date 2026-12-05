@@ -23,6 +23,9 @@ HOME = Path("/home/almonium/lexicon")
 CHECKOUT = HOME / "almonium-studio"
 PYTHON = str(HOME / "venv" / "bin" / "python")
 DICTIONARY = "https://lexicon.almonium.com/v1"
+# words written side by side: the processes of production's `asks_live` container (infra's app-compose.yaml.j2,
+# --autoscale=3,1). More than that would only wait in its queue, where a reader's screen cannot be told of them.
+PARALLEL = "3"
 
 
 def run(*command):
@@ -54,7 +57,7 @@ def main():
         time.sleep(60)
     os.chdir(CHECKOUT)
     # the program takes this one's place: systemd follows it, and starts this again when it ends
-    os.execve(PYTHON, [PYTHON, "-u", "lexicon/answer_wanted.py", "--backend", DICTIONARY], env)
+    os.execve(PYTHON, [PYTHON, "-u", "lexicon/answer_wanted.py", "--backend", DICTIONARY, "--parallel", PARALLEL], env)
 
 
 if __name__ == "__main__":

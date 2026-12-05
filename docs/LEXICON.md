@@ -2511,14 +2511,24 @@ A reader's word now has a way of its own, as a book a reader opens has the `live
   English is read when the program starts and another language at its first word, and each stays
   (all six are some 1.3 GB).
 - The call is marked `live` (`ask_gateway(..., live=True)`), and the studio hands a live request to
-  `LIVE_ASK_QUEUE`, which production's `asks_live` container alone serves, one at a time. The list
-  writers can fill every place of `asks` and a reader's word is still asked at once. The answer of
-  a live request is looked for every quarter of a second, not every two.
+  `LIVE_ASK_QUEUE`, which production's `asks_live` container alone serves. The list writers can
+  fill every place of `asks` and a reader's word is still asked at once. The answer of a live
+  request is looked for every quarter of a second, not every two.
+- Words that come together are written side by side: the program takes as many as it has free
+  places (`--parallel`, three on the host) and sends each call at once, and the worker grows from
+  one process to three (`--autoscale=3,1`). The two numbers are changed together
+  (`lexicon/host/answer-wanted` and infra's `asks_live`).
 - A held or failed live call is not waited out (`claude_code_writer.LIVE`): the word is left, and
   the service hands it out again.
 - The reader's screen holds one request open (`GET /public/discover/wanted/{language}?wait=20`),
   and the backend holds one to the service (the question `awaited`), answered when the entry is
   published or given up.
+
+Where a reader's word waits when more come than there are places: on the service's list, not in
+RabbitMQ. One row there stands for every reader who asked for the word, the screen is told from it
+how the word stands, and the day's allowance counts its rows; a message in a queue can do none of
+that. RabbitMQ only hands a call to a free process of the worker, so it never holds more calls
+than the program has places.
 
 What is still a timer: the quarter-second look for the gateway's answer, and the fifteen minutes
 after which the service hands out again a word whose writer never came back. Neither is on the
