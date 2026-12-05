@@ -23,9 +23,6 @@ HOME = Path("/home/almonium/lexicon")
 CHECKOUT = HOME / "almonium-studio"
 PYTHON = str(HOME / "venv" / "bin" / "python")
 DICTIONARY = "https://lexicon.almonium.com/v1"
-# words written side by side: the processes of production's `asks_live` container (infra's app-compose.yaml.j2,
-# --autoscale=3,1). More than that would only wait in its queue, where a reader's screen cannot be told of them.
-PARALLEL = "3"
 
 
 def run(*command):
@@ -48,6 +45,15 @@ def gateway():
     return env if env["ALMONIUM_GATEWAY_URL"] and env["ALMONIUM_STUDIO_PUBLISHER_SECRET"] else None
 
 
+def places():
+    """Words written side by side: the processes of production's worker for live requests, which infra sets in one
+    place (studio vars, live_ask_places) and hands every studio container as LIVE_ASK_PLACES. More than that would
+    only wait in the worker's queue, where a reader's screen cannot be told of them. One when it is not said."""
+    web = web_container()
+    said = run("docker", "exec", web, "printenv", "LIVE_ASK_PLACES").stdout.strip() if web else ""
+    return said if said.isdigit() and int(said) > 0 else "1"
+
+
 def main():
     while True:
         env = gateway()
@@ -57,7 +63,7 @@ def main():
         time.sleep(60)
     os.chdir(CHECKOUT)
     # the program takes this one's place: systemd follows it, and starts this again when it ends
-    os.execve(PYTHON, [PYTHON, "-u", "lexicon/answer_wanted.py", "--backend", DICTIONARY, "--parallel", PARALLEL], env)
+    os.execve(PYTHON, [PYTHON, "-u", "lexicon/answer_wanted.py", "--backend", DICTIONARY, "--parallel", places()], env)
 
 
 if __name__ == "__main__":

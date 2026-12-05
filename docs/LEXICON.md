@@ -2515,9 +2515,13 @@ A reader's word now has a way of its own, as a book a reader opens has the `live
   fill every place of `asks` and a reader's word is still asked at once. The answer of a live
   request is looked for every quarter of a second, not every two.
 - Words that come together are written side by side: the program takes as many as it has free
-  places (`--parallel`, three on the host) and sends each call at once, and the worker grows from
-  one process to three (`--autoscale=3,1`). The two numbers are changed together
-  (`lexicon/host/answer-wanted` and infra's `asks_live`).
+  places (`--parallel`) and sends each call at once, and the worker grows from one process to as
+  many. The number is set once, in infra (`live_ask_places` in its studio vars, three today): the
+  worker's `--autoscale` is made from it, and `lexicon/host/answer-wanted` reads it from the
+  running container as `LIVE_ASK_PLACES`. Measured on 5 December 2026: five words looked up in
+  the same second were on the screen after 11, 14, 16, 21 and 23 s, each call as long as its size
+  alone predicts (growing to three processes cost nothing that shows), and three calls at once
+  held 0.6 GB in the container.
 - A held or failed live call is not waited out (`claude_code_writer.LIVE`): the word is left, and
   the service hands it out again.
 - The reader's screen holds one request open (`GET /public/discover/wanted/{language}?wait=20`),
@@ -2526,7 +2530,7 @@ A reader's word now has a way of its own, as a book a reader opens has the `live
 
 Where a reader's word waits when more come than there are places: on the service's list, not in
 RabbitMQ. One row there stands for every reader who asked for the word, the screen is told from it
-how the word stands, and the day's allowance counts its rows; a message in a queue can do none of
+how the word stands; a message in a queue can do neither of
 that. RabbitMQ only hands a call to a free process of the worker, so it never holds more calls
 than the program has places.
 
@@ -2541,10 +2545,11 @@ What can go otherwise:
 - **Something got in the way** (the gateway is held, the entry came broken and waits for the
   mender, no worker answered in three minutes): nothing is told. The service hands a word out
   again 15 minutes after it was taken (`WANTED_WRITING_TIME`) and gives it up after three tries.
-- **Spending.** The service hands out at most 300 words a day (`WANTED_DAILY_ALLOWANCE`); past
-  that a reader is told the word is in line, and it is written the next day. Every call goes
-  through the gateway, so the Entries page's switches and the plan's ceilings hold it like any
-  writer. The cache identity is the writer's own: the entry file of the word under
+- **Spending.** Nothing counts readers' words by the day: the service's allowance of 300 a day
+  was removed on 5 December 2026 at the owner's word. Every word on the list is one the lists'
+  writers would write anyway, and every call goes through the gateway, so the Entries page's
+  switches and the plan's ceilings hold it like any writer. What bounds the pace is the places
+  (three at once, some 18 words a minute). The cache identity is the writer's own: the entry file of the word under
   `out/cc-claude-opus-5-5-v4/<lang>/`, so a word is paid for once.
 
 Measured on staging on 5 December 2026, from pressing lookup to the entry: *lollygag* 18.5 s (the
